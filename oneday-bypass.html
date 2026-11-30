@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>VARIS AI GRAPHICS 원데이 세미나 — 하루 만에 AI Graphics 첫 작품 만들기 | VARIS AI GRAPHICS</title>
-<meta name="description" content="VARIS 원데이 세미나. 서울 상암 DDMC에서 3시간 만에 AI 3D 첫 장면을 완성합니다. 정원 20명 · 접수 마감 시 종료, 무료. 다음 세미나는 11월 29일(일) 13:00." />
+<meta name="description" content="VARIS 원데이 세미나. 서울 상암 DDMC에서 3시간 만에 AI 3D 첫 장면을 완성합니다. 정원 20명 · 접수 마감 시 종료, 무료. 다음 세미나는 12월 13일(일) 13:00." />
 <link rel="canonical" href="https://varis.kr/oneday" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="VARIS AI GRAPHICS" />
@@ -101,7 +101,7 @@ h2 em{font-style:normal;color:var(--accent)}
       <button type="button" class="btn btn-outline" id="copyLinkBtn">신청 링크 복사</button>
     </div>
     <div class="kv">
-      <span><b>일시</b> <span data-event-date="2026-11-29" data-event-format="range"></span></span>
+      <span><b>일시</b> <span data-event-date="2026-12-13" data-event-format="range"></span></span>
       <span><b>장소</b> 서울 상암 DDMC</span>
       <span><b>참가비</b> 무료 · 정원 20명 · 접수 마감 시 종료</span>
       <span><b>준비물</b> 노트북</span>
@@ -246,7 +246,6 @@ const $ = s => document.querySelector(s);
 
 // 일정 표기는 이 목록과 포맷터에서만 생성합니다. 화면, 선택 옵션, 공유 링크가 같은 값을 사용합니다.
 const EVENT_DATES = [
-  {date:'2026-11-29', start:'13:00', end:'16:00', venue:'상암 DDMC'},
   {date:'2026-12-13', start:'13:00', end:'16:00', venue:'상암 DDMC'}
 ];
 function eventByDate(iso){ return EVENT_DATES.find(e=>e.date===iso) || EVENT_DATES[0]; }
