@@ -1640,3 +1640,29 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
 </body>
 </html>
 
+
+<!-- Consent-gated measurement health signal. No PII or full query string. -->
+<script>
+(function(){
+  var key='varis_tracking_health_ping_v1', tries=0;
+  var timer=window.setInterval(function(){
+    tries+=1;
+    if(window.varisAnalyticsAllowed&&window.gtag){
+      try{
+        if(!window.sessionStorage.getItem(key)){
+          window.sessionStorage.setItem(key,'1');
+          window.gtag('event','tracking_health_ping',{
+            tracking_domain:location.hostname,
+            page_path:location.pathname,
+            consent_state:'granted',
+            tracking_ready:'ga4_loaded'
+          });
+        }
+      }catch(e){}
+      window.clearInterval(timer);
+    }else if(tries>=40){
+      window.clearInterval(timer);
+    }
+  },250);
+})();
+</script>
