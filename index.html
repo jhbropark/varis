@@ -1637,6 +1637,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   if(banner)banner.addEventListener('click',function(e){var b=e.target.closest('[data-varis-consent]'); if(b)apply(b.getAttribute('data-varis-consent')==='grant'?'granted':'denied');});
 })();
 </script>
+<script>
+(function(){
+  if(location.pathname.replace(/\/+$/,'')!=='/consult')return;
+  function focusConsult(){var target=document.getElementById('apply');if(target)target.scrollIntoView({behavior:'auto',block:'start'});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',focusConsult,{once:true});else focusConsult();
+})();
+</script>
 </body>
 </html>
 
