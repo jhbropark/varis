@@ -20,6 +20,9 @@ Vercel → 프로젝트 → Settings → Environment Variables 에 등록:
 |---|---|
 | `KAKAOPAY_SECRET_KEY` | 카카오페이 가맹점 관리자에서 발급한 SECRET KEY |
 | `KAKAOPAY_CID` | 가맹점 CID (테스트: `TC0ONETIME`) |
+| `CRM_API_URL` | 공식 CRM 서버 URL. 기본값 `https://sign.varis.kr` |
+| `CRM_INTAKE_KEY` | 공식 CRM `/api/crm/intake` 서버 간 Bearer 키. 브라우저에 노출하지 않음 |
+| `FORMSPREE_ID` | Formspree 보관용 폼 ID. 기본값 `mvznljpl` |
 
 둘 중 하나라도 없으면 `/api/kakaopay-ready` 가 `503 {"reason":"not_configured"}` 를
 반환하고 결제 버튼이 "카드결제는 준비 중입니다" 를 노출합니다. 조용히 실패하지 않습니다.

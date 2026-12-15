@@ -1265,7 +1265,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         </ul>
         <p class="apply-direct">직접 문의 · <a href="mailto:varis@varis.kr">varis@varis.kr</a></p>
       </div>
-      <form class="apply" id="applyForm" action="https://formspree.io/f/mvznljpl" method="POST">
+      <form class="apply" id="applyForm" action="/api/consult-intake" method="POST">
         <h3>수강 · 상담 신청</h3>
          <p class="form-note">연락처만 남겨도 됩니다. 영업일 기준 1일 내 전화 또는 이메일로 답변드립니다.</p>
         <input type="hidden" name="_subject" value="[VARIS 원페이지] 새 상담 신청" />
@@ -1594,7 +1594,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   }
 })();
 
-/* ── 신청 폼 (Formspree AJAX) ─────────────────────────────────────── */
+/* ── 신청 폼 (CRM 원장 우선 + Formspree 보관) ─────────────────────── */
 (function(){
   var form=document.getElementById('applyForm'), msg=document.getElementById('formMsg');
   if(!form) return;
@@ -1602,16 +1602,35 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     e.preventDefault();
     var btn=form.querySelector('button[type=submit]'), orig=btn.textContent, leadId='varis-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
     var leadField=document.getElementById('f_lead_id'); if(leadField) leadField.value=leadId; window.__varisLeadId=leadId;
+    var qs=new URLSearchParams(location.search);
+    var payload={
+      request_id:leadId,
+      name:(document.getElementById('f-name')||{}).value||'',
+      phone:(document.getElementById('f-phone')||{}).value||'',
+      email:(document.getElementById('f-email')||{}).value||'',
+      course:(document.getElementById('f-course')||{}).value||'',
+      level:(document.getElementById('f-level')||{}).value||'',
+      goal:(document.getElementById('f-goal')||{}).value||'',
+      message:(document.getElementById('f-msg')||{}).value||'',
+      consent:'yes',
+      landing_url:location.href,
+      referrer:document.referrer||'',
+      utm_source:qs.get('utm_source')||'',
+      utm_medium:qs.get('utm_medium')||'',
+      utm_campaign:qs.get('utm_campaign')||'',
+      utm_content:qs.get('utm_content')||'',
+      utm_term:qs.get('utm_term')||''
+    };
     btn.disabled=true; btn.textContent='전송 중…'; msg.textContent=''; msg.className='fmsg';
-    fetch(form.action,{method:'POST',body:new FormData(form),headers:{'Accept':'application/json'}})
-      .then(function(r){
-        if(!r.ok) throw new Error('fail');
+    fetch(form.action,{method:'POST',body:JSON.stringify(payload),headers:{'Accept':'application/json','Content-Type':'application/json'}})
+      .then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok){var err=new Error(data.reason||'fail');err.data=data;throw err;}return data;});})
+      .then(function(){
         form.reset();
         msg.textContent='✓ 상담 신청이 접수되었습니다. 빠르게 연락드릴게요.';
         msg.className='fmsg ok';
       })
-      .catch(function(){
-        msg.textContent='전송에 실패했습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.';
+      .catch(function(err){
+        msg.textContent=err&&err.message==='crm_unavailable'?'접수 확인 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.':'전송에 실패했습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.';
         msg.className='fmsg err';
       })
       .finally(function(){ btn.disabled=false; btn.textContent=orig; });
