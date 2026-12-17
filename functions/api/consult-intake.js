@@ -1,6 +1,8 @@
 // Cloudflare Pages Function: CRM-first public VARIS consultation gateway.
 // CRM credentials stay server-side. A CRM failure is never reported as success.
 const RATE = new Map();
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX = 5;
 
 function json(body, status = 200, origin = '') {
   const headers = new Headers({
@@ -25,11 +27,13 @@ function safe(value, max) {
 
 function allowed(ip) {
   const now = Date.now();
-  const recent = (RATE.get(ip) || []).filter((time) => now - time < 60000);
+  const recent = (RATE.get(ip) || []).filter((time) => now - time < RATE_WINDOW_MS);
   recent.push(now);
   RATE.set(ip, recent);
-  if (RATE.size > 500) RATE.clear();
-  return recent.length <= 8;
+  if (RATE.size > 1000) {
+    for (const [key, times] of RATE) if (!times.some((time) => now - time < RATE_WINDOW_MS)) RATE.delete(key);
+  }
+  return recent.length <= RATE_MAX;
 }
 
 function courseId(label) {
@@ -113,6 +117,24 @@ export async function onRequest(context) {
     utm_content: safe(body.utm_content, 100) || undefined,
     utm_term: safe(body.utm_term, 100) || undefined,
   };
+  const first = body.attribution && typeof body.attribution.first_touch === 'object' ? body.attribution.first_touch : {};
+  const attribution = {
+    page_url: landingUrl,
+    referrer,
+    current: {
+      source: safe(body.attribution && body.attribution.current && body.attribution.current.source, 100) || safe(body.utm_source, 100),
+      medium: safe(body.attribution && body.attribution.current && body.attribution.current.medium, 100) || safe(body.utm_medium, 100),
+      campaign: safe(body.attribution && body.attribution.current && body.attribution.current.campaign, 150) || safe(body.utm_campaign, 150),
+      content: safe(body.attribution && body.attribution.current && body.attribution.current.content, 150) || safe(body.utm_content, 150),
+      term: safe(body.attribution && body.attribution.current && body.attribution.current.term, 150) || safe(body.utm_term, 150),
+      landing: safe(body.attribution && body.attribution.current && body.attribution.current.landing, 300) || landingUrl,
+      referrer: safe(body.attribution && body.attribution.current && body.attribution.current.referrer, 300) || referrer,
+    },
+    first_touch: {
+      source: safe(first.source, 100), medium: safe(first.medium, 100), campaign: safe(first.campaign, 150),
+      content: safe(first.content, 150), term: safe(first.term, 150), landing: safe(first.landing, 300), referrer: safe(first.referrer, 300),
+    },
+  };
 
   if (!name || !phone || !course) return json({ ok: false, reason: 'missing_required' }, 400, origin);
   if (!/^\+?[0-9 ()-]{7,25}$/.test(phone)) return json({ ok: false, reason: 'invalid_phone' }, 400, origin);
@@ -141,9 +163,10 @@ export async function onRequest(context) {
       at: new Date().toISOString(),
       policy_url: 'https://varis.kr/privacy',
     },
-    attribution: utm,
-    qa: false,
-    test_delivery: false,
+    attribution,
+    utm,
+    qa: body.qa === true || body.qa === 'true' || body.qa === 1 || body.qa === '1',
+    test_delivery: body.qa === true || body.qa === 'true' || body.qa === 1 || body.qa === '1',
   };
 
   const crm = await sendCrm(crmPayload, env);
@@ -161,6 +184,10 @@ export async function onRequest(context) {
     ...utm,
     유입페이지: landingUrl,
     추천링크: referrer,
+    attribution_json: JSON.stringify(attribution),
+    first_touch_source: attribution.first_touch.source,
+    first_touch_medium: attribution.first_touch.medium,
+    first_touch_campaign: attribution.first_touch.campaign,
   };
   const formspreeArchived = await sendFormspree(formspreePayload, env);
 

@@ -164,6 +164,7 @@ window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;
   ]
 }
 </script>
+<link rel="stylesheet" href="/chat-widget.css" />
 <style>
 :root{
   --bg:#15171c; --band:#191c22; --card:#20242c; --card2:#252a33;
@@ -1602,7 +1603,8 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     e.preventDefault();
     var btn=form.querySelector('button[type=submit]'), orig=btn.textContent, leadId='varis-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
     var leadField=document.getElementById('f_lead_id'); if(leadField) leadField.value=leadId; window.__varisLeadId=leadId;
-    var qs=new URLSearchParams(location.search);
+    var qs=new URLSearchParams(location.search), firstTouch={};
+    try{ firstTouch=JSON.parse(sessionStorage.getItem('varis_first_touch')||'{}')||{}; }catch(_){ firstTouch={}; }
     var payload={
       request_id:leadId,
       name:(document.getElementById('f-name')||{}).value||'',
@@ -1619,7 +1621,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       utm_medium:qs.get('utm_medium')||'',
       utm_campaign:qs.get('utm_campaign')||'',
       utm_content:qs.get('utm_content')||'',
-      utm_term:qs.get('utm_term')||''
+      utm_term:qs.get('utm_term')||'',
+      attribution:{
+        page_url:location.href,
+        referrer:document.referrer||'',
+        current:{source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||'',content:qs.get('utm_content')||'',term:qs.get('utm_term')||'',landing:location.pathname+location.search,referrer:document.referrer||''},
+        first_touch:firstTouch
+      }
     };
     btn.disabled=true; btn.textContent='전송 중…'; msg.textContent=''; msg.className='fmsg';
     fetch(form.action,{method:'POST',body:JSON.stringify(payload),headers:{'Accept':'application/json','Content-Type':'application/json'}})
@@ -1695,5 +1703,21 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   },250);
 })();
 </script>
+<div id="vchat" class="vchat">
+  <button id="vchatLaunch" class="vchat-launch" type="button" aria-expanded="false" aria-controls="vchatPanel" aria-label="상담 채팅 열기">
+    <span aria-hidden="true">✦</span><span class="vchat-sr">상담 채팅 열기</span>
+  </button>
+  <section id="vchatPanel" class="vchat-panel" hidden aria-labelledby="vchatTitle">
+    <header class="vchat-head">
+      <div class="vchat-head-txt"><strong id="vchatTitle" tabindex="-1">VARIS 상담 도우미</strong><span>과정 선택과 상담 신청을 도와드립니다.</span></div>
+      <button id="vchatClose" class="vchat-close" type="button" aria-label="상담 채팅 닫기">×</button>
+    </header>
+    <div id="vchatLog" class="vchat-log" role="log" aria-live="polite" aria-label="상담 대화"></div>
+    <div id="vchatQuick" class="vchat-quick"></div>
+    <div class="vchat-inputbar"><input id="vchatInput" class="vchat-input" type="text" autocomplete="off" placeholder="질문을 입력해 주세요" aria-label="상담 메시지" /><button id="vchatSend" class="vchat-send" type="button">보내기</button></div>
+    <p class="vchat-foot">상담 신청 시 개인정보 수집·이용 동의가 필요합니다. <a href="/privacy/">개인정보처리방침</a></p>
+  </section>
+</div>
+<script src="/chat-widget.js" defer></script>
 </body>
 </html>

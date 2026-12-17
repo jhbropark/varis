@@ -1,0 +1,629 @@
+/* VARIS 상담 채팅 위젯 (varis.kr 방문자용 MVP)
+ *
+ * 설계 메모
+ * - 위젯 전용 파일이다. 레거시 script.js 는 index.html 에서 로드하지 않으므로 여기서 건드리지 않는다.
+ * - <form> 태그를 쓰지 않는다. 기존 GA4 자동 추적(form_start, lead_submit_attempt)이 submit 에 반응하지 않도록
+ *   div/button/input 만 사용하고, 추적은 아래 gtag 이벤트로 명시적으로 남긴다.
+ * - 자동으로 열리지 않는다. 팝업 강요 없이 우하단 버튼으로만 연다.
+ * - 실시간 상담원 답변 채널은 아직 없다. 상담 신청만 /api/chat/lead 로 보낸다.
+ *   서버 저장소가 미설정(503)이면 접수된 척하지 않고 이메일 대체 경로를 안내한다.
+ * - 모든 사용자 입력·서버 응답은 textContent 로만 그린다.
+ */
+(function () {
+  'use strict';
+  if (window.__varisChatLoaded) return;
+  window.__varisChatLoaded = true;
+
+  var CONFIG = {
+    leadEndpoint: '/api/chat/lead',
+    privacyUrl: '/privacy/',
+    supportEmail: 'varis@varis.kr',
+    // 상담 운영시간은 아직 확정되지 않았다. 확정되면 문자열로 적는다. null 이면 '안내 준비 중'으로 답한다.
+    operatingHours: null
+  };
+  var SESSION_KEY = 'varis_src'; // script.js 의 first-touch 구조(source/medium/campaign/landing/referrer)와 동일 키·스키마
+  // 과정 선택지는 data/courses.js 를 단일 소스로 읽는다. 카탈로그 가격·과정명이
+  // 바뀌어도 채팅 선택지와 추천 카드가 같은 데이터를 사용하도록 한다.
+  var COURSE_CHOICES_FALLBACK = [
+    { key: 'none', label: '아직 모르겠어요' },
+    { key: 'vod', label: 'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)' },
+    { key: 'ai', label: 'VARIS AI — AI 영상 도구 29개' },
+    { key: 'pro', label: '전문가 과정 — 6개월 이머시브 AI Graphics · 테크' },
+    { key: 'elite', label: 'Elite Small Group — 6개월 소수정예 그룹' },
+    { key: 'premium', label: 'Premium 1:1 — 6개월 밀착 멘토링' },
+    { key: 'coaching', label: '온라인 코칭 — 단회 · 4회 · 월간' },
+    { key: 'undecided', label: '아직 고민 중 — 상담 후 결정' }
+  ];
+  function catalogChoices() {
+    var select = document.getElementById('f-course');
+    var choices = [{ key: 'none', label: '아직 모르겠어요' }];
+    if (select) Array.prototype.forEach.call(select.options, function (option) {
+      var label = (option.textContent || '').trim();
+      if (label && option.value !== '' && label !== '선택해 주세요') choices.push({ key: label, label: label });
+    });
+    return choices.length > 1 ? choices : COURSE_CHOICES_FALLBACK.slice();
+  }
+  function courseUrl(label) {
+    if (/VOD/.test(label)) return '#c-vod';
+    if (/VARIS AI/.test(label)) return 'https://ai.varis.kr/';
+    if (/전문가 과정/.test(label)) return '#c-pro';
+    if (/Elite/.test(label)) return '#c-elite';
+    if (/Premium/.test(label)) return '#c-prem';
+    if (/온라인 코칭/.test(label)) return '#c-coach';
+    return '#apply';
+  }
+  function labelsMatching(re) {
+    return catalogChoices().slice(1).filter(function (c) { return re.test(c.label); }).map(function (c) { return c.label; });
+  }
+  var RECOMMEND = {
+    beginner: { title: '처음 시작하고 싶어요', keys: labelsMatching(/VOD|아직 고민/) },
+    practice: { title: '실무 제작 역량을 키우고 싶어요', keys: labelsMatching(/VARIS AI|전문가 과정|Elite|온라인 코칭/) },
+    mentoring: { title: '1:1 멘토링을 원해요', keys: labelsMatching(/Premium|Elite|온라인 코칭/) }
+  };
+  var MAIN_CHIPS = [
+    { id: 'course', label: '과정 추천' },
+    { id: 'fee', label: '수강료/지원금' },
+    { id: 'lead', label: '상담 신청' },
+    { id: 'hours', label: '운영시간' }
+  ];
+  var SENSITIVE_RE = /비밀번호|패스워드|password|주민등록|주민번호|카드\s?번호|계좌\s?번호|\bcvc\b/i;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $('vchat');
+  if (!root) return;
+  var launch = $('vchatLaunch');
+  var panel = $('vchatPanel');
+  var title = $('vchatTitle');
+  var closeBtn = $('vchatClose');
+  var log = $('vchatLog');
+  var quick = $('vchatQuick');
+  var input = $('vchatInput');
+  var sendBtn = $('vchatSend');
+
+  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false };
+
+  // ---------- gtag (기존 사이트 방식: typeof gtag === 'function' 가드) ----------
+  function track(name, params) {
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+    } catch (_) { /* 추적 실패가 채팅을 막으면 안 된다 */ }
+  }
+
+  // ---------- attribution: 기존 varis_src first-touch 구조와 연결 ----------
+  function detectSource(ref) {
+    if (/instagram|l\.instagram/i.test(ref)) return 'instagram';
+    if (/youtube|youtu\.be/i.test(ref)) return 'youtube';
+    if (/facebook|fb\./i.test(ref)) return 'facebook';
+    if (/linkareer/i.test(ref)) return 'linkareer';
+    if (/all-con|allcon/i.test(ref)) return 'allcon';
+    if (/naver/i.test(ref)) return 'naver';
+    if (/google/i.test(ref)) return 'google';
+    if (/t\.co|twitter|x\.com/i.test(ref)) return 'twitter';
+    if (/kakao/i.test(ref)) return 'kakao';
+    if (ref) return 'referral';
+    return 'direct';
+  }
+
+  function currentTouch() {
+    var p = new URLSearchParams(location.search);
+    var ref = document.referrer || '';
+    return {
+      source: p.get('utm_source') || detectSource(ref),
+      medium: p.get('utm_medium') || '',
+      campaign: p.get('utm_campaign') || '',
+      content: p.get('utm_content') || '',
+      term: p.get('utm_term') || '',
+      landing: location.pathname + location.search,
+      referrer: ref
+    };
+  }
+
+  // 세션의 첫 유입을 한 번만 저장한다(script.js 와 같은 규칙). 저장소를 못 쓰면 현재 값으로 대체한다.
+  function captureFirstTouch() {
+    try {
+      var first = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      if (!first) {
+        first = currentTouch();
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(first));
+      }
+      return first;
+    } catch (_) {
+      return currentTouch();
+    }
+  }
+
+  function attributionPayload() {
+    return {
+      page_url: location.href,
+      referrer: document.referrer || '',
+      current: currentTouch(),
+      first_touch: captureFirstTouch()
+    };
+  }
+
+  // ---------- 렌더링 헬퍼 ----------
+  function scrollLog() { log.scrollTop = log.scrollHeight; }
+
+  // parts: 문자열 또는 {href, label, external} 링크 객체
+  function bot(parts) {
+    var d = document.createElement('div');
+    d.className = 'vchat-msg vchat-msg--bot';
+    (Array.isArray(parts) ? parts : [parts]).forEach(function (p) {
+      if (typeof p === 'string') {
+        d.appendChild(document.createTextNode(p));
+      } else {
+        var a = document.createElement('a');
+        a.href = p.href;
+        a.textContent = p.label;
+        if (p.external) { a.target = '_blank'; a.rel = 'noopener'; }
+        d.appendChild(a);
+      }
+    });
+    log.appendChild(d);
+    scrollLog();
+    return d;
+  }
+
+  function user(text) {
+    var d = document.createElement('div');
+    d.className = 'vchat-msg vchat-msg--user';
+    d.textContent = text;
+    log.appendChild(d);
+    scrollLog();
+  }
+
+  function setChips(items) {
+    quick.textContent = '';
+    (items || []).forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vchat-chip';
+      b.textContent = it.label;
+      b.addEventListener('click', function () { it.onClick ? it.onClick() : onQuick(it.id); });
+      quick.appendChild(b);
+    });
+  }
+
+  function mainChips() { setChips(MAIN_CHIPS); }
+
+  function setInput(enabled, placeholder) {
+    input.disabled = !enabled;
+    sendBtn.disabled = !enabled;
+    input.placeholder = placeholder || '질문을 입력해 주세요';
+  }
+
+  function courseLinks(labels, source) {
+    var wrap = document.createElement('div');
+    wrap.className = 'vchat-cards';
+    labels.forEach(function (label) {
+      var a = document.createElement('a');
+      a.className = 'vchat-card';
+      var href = courseUrl(label);
+      a.href = href + (href.indexOf('http') === 0 ? (href.indexOf('?') >= 0 ? '&' : '?') + 'utm_source=varis_hub&utm_medium=chat&utm_campaign=' + source : '');
+      if (href.indexOf('http') === 0) { a.target = '_blank'; a.rel = 'noopener'; }
+      var strong = document.createElement('strong');
+      strong.textContent = label;
+      var span = document.createElement('span');
+      span.textContent = '현재 VARIS 상담 폼과 같은 과정 항목입니다. 자세한 내용은 과정 안내 또는 상담에서 확인해 주세요.';
+      a.appendChild(strong);
+      a.appendChild(span);
+      wrap.appendChild(a);
+    });
+    if (labels.length) { log.appendChild(wrap); scrollLog(); }
+  }
+
+  // ---------- 주제별 즉시 답변 (FAQ) ----------
+  function answerHours() {
+    if (CONFIG.operatingHours) {
+      bot(CONFIG.operatingHours);
+    } else {
+      bot('상담 운영시간은 아직 확정 중이라 이 창에서 정확히 안내드리기 어렵습니다. 상담 신청을 남겨 주시면 확인 후 연락드리겠습니다.');
+    }
+    mainChips();
+  }
+
+  function answerFee() {
+    var choices = catalogChoices().slice(1);
+    bot('과정별 수강료는 현재 상담 폼에 표시된 카탈로그 기준입니다.');
+    if (choices.length) {
+      var list = document.createElement('ul');
+      list.className = 'vchat-list';
+      choices.forEach(function (c) { var li = document.createElement('li'); li.textContent = c.label; list.appendChild(li); });
+      log.appendChild(list);
+      scrollLog();
+    }
+    bot('가격은 변동될 수 있으니 최종 금액은 과정 안내 또는 상담에서 확인해 주세요. 지원금·자부담 조건도 상담으로 안내드립니다.');
+    setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]);
+  }
+
+  function askCourseType() {
+    bot('어떤 목표에 가까우신가요?');
+    setChips(Object.keys(RECOMMEND).map(function (k) {
+      return { label: RECOMMEND[k].title, onClick: function () { recommend(k); } };
+    }).concat([{ id: 'lead', label: '상담으로 추천받기' }]));
+  }
+
+  function recommend(k) {
+    user(RECOMMEND[k].title);
+    bot('이런 과정을 추천드려요. 자세한 내용은 아래 카드에서 확인해 주세요.');
+    courseLinks(RECOMMEND[k].keys, 'chat_recommend');
+    mainChips();
+  }
+
+  function answerPrivacy() {
+    bot(['수집하는 정보, 이용 목적, 보관 기간과 파기 절차는 ',
+      { href: CONFIG.privacyUrl, label: '개인정보처리방침', external: false },
+      '에서 확인하실 수 있습니다.']);
+    mainChips();
+  }
+
+  function matchTopic(t) {
+    if (/추천|어떤 과정|뭐부터|입문|처음/.test(t)) return 'course';
+    if (/수강료|가격|비용|얼마|지원금|국비|환급|할인/.test(t)) return 'fee';
+    if (/운영|시간|언제|영업|몇 ?시/.test(t)) return 'hours';
+    if (/개인정보|정보 보호|삭제|탈퇴/.test(t)) return 'privacy';
+    if (/상담|신청|연락|문의|전화/.test(t)) return 'lead';
+    return null;
+  }
+
+  function onQuick(id) {
+    track('chat_quick_reply', { reply_id: id, page_location: location.href });
+    var label = (MAIN_CHIPS.filter(function (c) { return c.id === id; })[0] || {}).label;
+    if (label) user(label);
+    if (id === 'course') return askCourseType();
+    if (id === 'fee') return answerFee();
+    if (id === 'hours') return answerHours();
+    if (id === 'lead') return startLead();
+    if (id === 'privacy') return answerPrivacy();
+    if (id === 'cancel') return cancelLead();
+  }
+
+  // ---------- 상담 신청 흐름: name → contact → course → message → consent → submit ----------
+  function startLead() {
+    state.step = 'name';
+    state.lead = {};
+    state.consentChecked = false;
+    bot('상담 신청을 도와드릴게요. 이름을 알려 주세요. (2~30자)');
+    setChips([{ id: 'cancel', label: '신청 취소' }]);
+    setInput(true, '이름');
+    input.focus();
+  }
+
+  function cancelLead() {
+    state.step = null;
+    state.lead = {};
+    bot('상담 신청을 취소했어요. 다른 질문이 있으면 말씀해 주세요.');
+    setInput(true);
+    mainChips();
+  }
+
+  function askContact() {
+    state.step = 'contact';
+    bot('연락 가능한 휴대폰 번호 또는 이메일을 알려 주세요. (예: 010-1234-5678 / name@example.com)');
+    setInput(true, '연락처');
+    setChips([{ id: 'cancel', label: '신청 취소' }]);
+    input.focus();
+  }
+
+  function askCourse() {
+    state.step = 'course';
+    bot('관심 있는 과정을 골라 주세요.');
+    setInput(false, '아래 버튼에서 골라 주세요');
+    setChips(catalogChoices().map(function (c) {
+      return { label: c.label, onClick: function () { pickCourse(c); } };
+    }).concat([{ id: 'cancel', label: '신청 취소' }]));
+  }
+
+  function pickCourse(c) {
+    user(c.label);
+    state.lead.course = c.key;
+    state.lead.course_label = c.label;
+    askMessage();
+  }
+
+  function askMessage() {
+    state.step = 'message';
+    bot('문의 내용을 간단히 적어 주세요. (선택, 500자 이내) 건너뛰어도 됩니다.');
+    setInput(true, '문의 내용 (선택)');
+    setChips([{ label: '건너뛰기', onClick: function () { user('건너뛰기'); state.lead.message = ''; askConsent(); } },
+      { id: 'cancel', label: '신청 취소' }]);
+    input.focus();
+  }
+
+  function askConsent() {
+    state.step = 'consent';
+    setInput(false, '아래 카드에서 동의 후 신청해 주세요');
+    setChips([{ id: 'cancel', label: '신청 취소' }]);
+
+    var card = document.createElement('div');
+    card.className = 'vchat-consent';
+
+    var summary = document.createElement('dl');
+    summary.className = 'vchat-summary';
+    [['이름', state.lead.name], ['연락처', state.lead.contact], ['관심 과정', state.lead.course_label],
+      ['문의 내용', state.lead.message || '(없음)']].forEach(function (row) {
+      var dt = document.createElement('dt'); dt.textContent = row[0];
+      var dd = document.createElement('dd'); dd.textContent = row[1];
+      summary.appendChild(dt); summary.appendChild(dd);
+    });
+    card.appendChild(summary);
+
+    var notice = document.createElement('p');
+    notice.className = 'vchat-notice';
+    notice.textContent = '상담 답변을 위해 이름, 연락처, 관심 과정, 문의 내용과 접수 페이지 정보(유입 경로·UTM)를 수집합니다. ' +
+      '보관 기간과 파기 절차는 개인정보처리방침을 따릅니다. 비밀번호·주민등록번호 등 민감정보는 수집하지 않습니다. ' +
+      '동의하지 않아도 사이트 이용에는 영향이 없으며, 다만 상담 신청은 할 수 없습니다.';
+    card.appendChild(notice);
+
+    var policy = document.createElement('a');
+    policy.className = 'vchat-policy';
+    policy.href = CONFIG.privacyUrl;
+    policy.textContent = '개인정보처리방침 보기';
+    card.appendChild(policy);
+
+    var label = document.createElement('label');
+    label.className = 'vchat-check';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'vchatConsentCheck';
+    var span = document.createElement('span');
+    span.textContent = '개인정보 수집·이용에 동의합니다. (필수)';
+    label.appendChild(cb);
+    label.appendChild(span);
+    card.appendChild(label);
+
+    // 사람에게는 보이지 않는 허니팟. 값이 들어 있으면 서버가 봇으로 판단해 저장하지 않는다.
+    var hp = document.createElement('input');
+    hp.type = 'text';
+    hp.name = 'website';
+    hp.tabIndex = -1;
+    hp.autocomplete = 'off';
+    hp.setAttribute('aria-hidden', 'true');
+    hp.className = 'vchat-hp';
+    card.appendChild(hp);
+
+    var submit = document.createElement('button');
+    submit.type = 'button';
+    submit.className = 'vchat-submit';
+    submit.textContent = '동의하고 상담 신청';
+    submit.disabled = true;
+    card.appendChild(submit);
+
+    cb.addEventListener('change', function () { submit.disabled = !cb.checked || state.busy; });
+    submit.addEventListener('click', function () { submitLead(submit, cb, hp); });
+
+    log.appendChild(card);
+    scrollLog();
+    cb.focus();
+  }
+
+  function validateLocal(step, text) {
+    if (step === 'name') {
+      if (text.length < 2 || text.length > 30) return '이름은 2~30자로 적어 주세요.';
+    } else if (step === 'contact') {
+      var digits = text.replace(/[\s-]/g, '');
+      if (!EMAIL_RE.test(text) && !/^0\d{8,10}$/.test(digits)) return '연락처 형식을 확인해 주세요. (휴대폰 번호 또는 이메일)';
+    }
+    if (SENSITIVE_RE.test(text)) return '비밀번호나 주민등록번호 등 민감정보는 입력하지 말아 주세요.';
+    return null;
+  }
+
+  function handleLeadText(text) {
+    if (state.step === 'course') {
+      bot('아래 버튼에서 관심 과정을 골라 주세요.');
+      return;
+    }
+    if (state.step === 'consent') {
+      bot('위 카드에서 동의 후 신청해 주세요.');
+      return;
+    }
+    var err = validateLocal(state.step, text);
+    if (err) {
+      bot(err);
+      return;
+    }
+    if (state.step === 'name') {
+      state.lead.name = text;
+      askContact();
+    } else if (state.step === 'contact') {
+      state.lead.contact = text;
+      askCourse();
+    } else if (state.step === 'message') {
+      state.lead.message = text.slice(0, 500);
+      askConsent();
+    }
+  }
+
+  // ---------- 제출 ----------
+  function submitLead(btn, cb, hp) {
+    if (state.busy || !cb.checked) return;
+    state.busy = true;
+    btn.disabled = true;
+    btn.textContent = '보내는 중…';
+
+    if (!state.lead.request_id) state.lead.request_id = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    var payload = {
+      request_id: state.lead.request_id,
+      qa: /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search),
+      name: state.lead.name,
+      contact: state.lead.contact,
+      course: state.lead.course,
+      message: state.lead.message || '',
+      consent: 'yes',
+      website: hp.value || '',
+      attribution: attributionPayload()
+    };
+
+    // 결과에 따라 done(접수 완료·서버 미설정: 재제출 금지) 또는 retry(실패: 같은 카드로 다시 제출 가능)
+    var outcome = 'retry';
+    fetch(CONFIG.leadEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        return { status: res.status, body: body || {} };
+      });
+    }).then(function (r) {
+      var b = r.body;
+      if (r.status === 200 && b.ok && (b.received === true || b.stored === true)) { outcome = 'done'; return onLeadSuccess(b); }
+      if (r.status === 503) { outcome = 'done'; return onLeadUnavailable(); }
+      if (r.status === 400 && b.field) return onLeadInvalid(b.field);
+      if (r.status === 429) return onLeadError('짧은 시간에 여러 번 접수되었습니다. 잠시 후 다시 시도해 주세요.', 'rate_limited');
+      return onLeadError('전송에 실패했습니다. 잠시 후 다시 시도하거나 ' + CONFIG.supportEmail + ' 로 문의해 주세요.', 'error');
+    }).catch(function () {
+      onLeadError('네트워크 오류로 전송되지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
+    }).then(function () {
+      state.busy = false;
+      if (!btn.isConnected) return;
+      btn.textContent = '동의하고 상담 신청';
+      btn.disabled = outcome === 'done' || !cb.checked;
+    });
+  }
+
+  function onLeadSuccess(receipt) {
+    if (!receipt.qa) {
+    track('chat_lead_submit', { status: 'success', course: state.lead.course, page_location: location.href });
+    // 기존 applyForm 과 같은 방식으로 리드 이벤트를 함께 남긴다.
+    if (!receipt.duplicate) track('generate_lead', { form_id: 'chatLead', lead_type: 'consultation', page_location: location.href });
+    }
+    state.step = null;
+    state.lead = {};
+    bot('상담 신청이 접수되었습니다. 입력하신 연락처로 담당자가 확인 후 연락드리겠습니다.');
+    setInput(true);
+    mainChips();
+  }
+
+  function onLeadUnavailable() {
+    track('chat_lead_submit', { status: 'unavailable', course: state.lead.course, page_location: location.href });
+    state.step = null;
+    bot('지금은 상담 신청을 자동으로 접수하는 시스템이 연결되어 있지 않습니다. 죄송합니다. ' +
+      '아래 주소로 이름, 연락처, 관심 과정을 보내 주시면 확인 후 답변드리겠습니다.');
+    var mail = document.createElement('a');
+    mail.className = 'vchat-mail';
+    mail.href = 'mailto:' + CONFIG.supportEmail + '?subject=' + encodeURIComponent('[상담 문의] VARIS');
+    mail.textContent = CONFIG.supportEmail + ' 로 메일 보내기';
+    log.lastChild.appendChild(mail);
+    setInput(true);
+    mainChips();
+  }
+
+  function onLeadError(message, status) {
+    track('chat_lead_submit', { status: status, course: state.lead.course, page_location: location.href });
+    bot(message);
+    setInput(true);
+    setChips([{ id: 'lead', label: '다시 신청' }, { label: '이메일 문의', onClick: function () { window.location.href = 'mailto:' + CONFIG.supportEmail; } }]);
+    state.step = null;
+  }
+
+  function onLeadInvalid(field) {
+    var messages = {
+      name: '이름을 2~30자로 다시 적어 주세요.',
+      contact: '연락처 형식을 확인해 주세요. (휴대폰 번호 또는 이메일)',
+      course: '관심 과정을 다시 골라 주세요.',
+      message: '문의 내용은 500자 이내로 적어 주세요.',
+      sensitive: '비밀번호나 주민등록번호 등 민감정보는 입력하지 말아 주세요.',
+      consent: '개인정보 수집·이용 동의가 필요합니다.'
+    };
+    bot(messages[field] || '입력 내용을 확인해 주세요.');
+    if (field === 'name' || field === 'sensitive') return startLead();
+    if (field === 'contact') { state.lead.contact = ''; return askContact(); }
+    if (field === 'course') return askCourse();
+    if (field === 'message') return askMessage();
+    state.step = null;
+    setInput(true);
+    mainChips();
+  }
+
+  // ---------- 입력 처리 ----------
+  function handleSend() {
+    if (input.disabled) return;
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    user(text);
+    track('chat_message_send', { message_length: text.length, in_lead_flow: !!state.step, page_location: location.href });
+
+    if (state.step) return handleLeadText(text);
+
+    var topic = matchTopic(text);
+    if (topic === 'course') return askCourseType();
+    if (topic === 'fee') return answerFee();
+    if (topic === 'hours') return answerHours();
+    if (topic === 'privacy') return answerPrivacy();
+    if (topic === 'lead') return startLead();
+    bot('정확히 답변드리기 어려운 질문이에요. 상담 신청을 남겨 주시면 담당자가 직접 답변드리겠습니다.');
+    setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]);
+  }
+
+  // ---------- 열기/닫기/포커스 ----------
+  function isOpen() { return !panel.hidden; }
+
+  function openPanel() {
+    if (isOpen()) return;
+    panel.hidden = false;
+    launch.setAttribute('aria-expanded', 'true');
+    launch.setAttribute('aria-label', '상담 채팅 닫기');
+    track('chat_open', { page_location: location.href, page_path: location.pathname, surface: window.matchMedia('(max-width: 560px)').matches ? 'mobile_sheet' : 'desktop_panel' });
+    if (!state.greeted) {
+      state.greeted = true;
+      bot('안녕하세요! VARIS 상담 도우미예요.');
+      bot('무엇을 도와드릴까요? 아래 버튼을 누르거나 궁금한 점을 입력해 주세요.');
+      bot(['상담 신청을 원하실 때만 이름과 연락처를 받습니다. 자세한 내용은 ',
+        { href: CONFIG.privacyUrl, label: '개인정보처리방침', external: false },
+        '에서 확인하실 수 있습니다.']);
+      mainChips();
+    }
+    // 모바일 키보드가 바로 뜨지 않도록 입력칸이 아니라 제목에 포커스를 둔다.
+    title.focus();
+  }
+
+  function closePanel(restoreFocus) {
+    if (!isOpen()) return;
+    panel.hidden = true;
+    launch.setAttribute('aria-expanded', 'false');
+    launch.setAttribute('aria-label', '상담 채팅 열기');
+    if (restoreFocus) launch.focus();
+  }
+
+  function focusables() {
+    return Array.prototype.slice.call(panel.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), a[href]'
+    )).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
+  }
+
+  launch.addEventListener('click', function () { isOpen() ? closePanel(true) : openPanel(); });
+  closeBtn.addEventListener('click', function () { closePanel(true); });
+  sendBtn.addEventListener('click', handleSend);
+  input.addEventListener('keydown', function (e) {
+    // 한글 조합 중 Enter 는 전송으로 치지 않는다(중복 전송 방지).
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); handleSend(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePanel(true);
+      return;
+    }
+    // 패널이 모바일 시트로 떠 있을 때 Tab 이 뒤쪽 페이지로 빠져나가지 않도록 가둔다.
+    if (e.key === 'Tab') {
+      var items = focusables();
+      if (!items.length) return;
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        e.preventDefault(); first.focus();
+      }
+    }
+  });
+
+  // 첫 방문 유입 기록은 페이지 로드 시점에 한 번 남긴다.
+  captureFirstTouch();
+  setInput(true);
+  mainChips();
+})();
