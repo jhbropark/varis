@@ -119,6 +119,19 @@ export async function onRequest(context) {
   if (body.consent !== 'yes' && body.consent !== true) return json({ ok: false, field: 'consent', reason: 'consent_required' }, 400, origin);
 
   const current = attribution.current || {};
+  const firstTouch = attribution.first_touch || {};
+  const crmAttribution = {
+    utm_source: current.source || '',
+    utm_medium: current.medium || '',
+    utm_campaign: current.campaign || '',
+    utm_content: current.content || '',
+    utm_term: current.term || '',
+    first_touch_source: firstTouch.source || '',
+    first_touch_medium: firstTouch.medium || '',
+    first_touch_campaign: firstTouch.campaign || '',
+    first_touch_content: firstTouch.content || '',
+    first_touch_term: firstTouch.term || '',
+  };
   const crmPayload = {
     request_id: requestId,
     source: 'varis-chat',
@@ -134,21 +147,13 @@ export async function onRequest(context) {
     start: 'chat-widget',
     attendance: 'unknown',
     consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString(), policy_url: 'https://varis.kr/privacy' },
-    attribution,
-    utm: {
-      utm_source: current.source || undefined,
-      utm_medium: current.medium || undefined,
-      utm_campaign: current.campaign || undefined,
-      utm_content: current.content || undefined,
-      utm_term: current.term || undefined,
-    },
+    attribution: crmAttribution,
     qa,
-    test_delivery: qa,
   };
   const crm = await sendCrm(crmPayload, env);
   if (!crm.ok) {
     if (!qa) {
-      await sendFormspree({ _subject: '[VARIS 채팅] 새 상담 신청', lead_id: requestId, 이름: name, 연락처: contact, 관심과정: course, 문의내용: message, ...crmPayload.utm, 유입페이지: attribution.page_url, 추천링크: attribution.referrer, crm_synced: 'false' }, env);
+      await sendFormspree({ _subject: '[VARIS 채팅] 새 상담 신청', lead_id: requestId, 이름: name, 연락처: contact, 관심과정: course, 문의내용: message, ...crmAttribution, 유입페이지: attribution.page_url, 추천링크: attribution.referrer, crm_synced: 'false' }, env);
     }
     return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', ...(qa ? { diagnostic: { crm_status: crm.status || null, response_keys: Object.keys(crm.data || {}) } } : {}) }, 503, origin);
   }

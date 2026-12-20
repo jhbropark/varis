@@ -141,6 +141,18 @@ export async function onRequest(context) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, reason: 'invalid_email' }, 400, origin);
   if (body.consent !== 'yes' && body.consent !== true) return json({ ok: false, reason: 'consent_required' }, 400, origin);
 
+  const crmAttribution = {
+    utm_source: attribution.current.source || '',
+    utm_medium: attribution.current.medium || '',
+    utm_campaign: attribution.current.campaign || '',
+    utm_content: attribution.current.content || '',
+    utm_term: attribution.current.term || '',
+    first_touch_source: attribution.first_touch.source || '',
+    first_touch_medium: attribution.first_touch.medium || '',
+    first_touch_campaign: attribution.first_touch.campaign || '',
+    first_touch_content: attribution.first_touch.content || '',
+    first_touch_term: attribution.first_touch.term || '',
+  };
   const crmPayload = {
     request_id: requestId,
     source: 'varis-homepage',
@@ -163,10 +175,8 @@ export async function onRequest(context) {
       at: new Date().toISOString(),
       policy_url: 'https://varis.kr/privacy',
     },
-    attribution,
-    utm,
+    attribution: crmAttribution,
     qa: body.qa === true || body.qa === 'true' || body.qa === 1 || body.qa === '1',
-    test_delivery: body.qa === true || body.qa === 'true' || body.qa === 1 || body.qa === '1',
   };
 
   const crm = await sendCrm(crmPayload, env);
