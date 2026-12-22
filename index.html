@@ -510,6 +510,17 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   .btn,.lc,.wk-tile{transition:none}
   #finder .step,#finder .result{animation:none}
 }
+.seminar-status{background:var(--band);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.seminar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+.seminar-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:10px;min-height:260px}
+.seminar-meta{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+.seminar-card h3{font-size:clamp(18px,2.5vw,23px);line-height:1.3;margin:0;letter-spacing:-.025em}
+.seminar-card p{color:var(--ink2);font-size:14px;margin:0;line-height:1.65}
+.seminar-stats{display:flex;flex-wrap:wrap;gap:7px;margin-top:auto}
+.seminar-stats span{border:1px solid var(--line);border-radius:999px;padding:5px 9px;color:var(--muted);font-size:11px}
+.seminar-card>a{color:var(--accent);font-weight:700;font-size:13px;margin-top:5px;text-underline-offset:3px}
+.seminar-status-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:18px;padding:16px 18px;border:1px solid var(--line-soft);border-radius:12px;color:var(--muted);font-size:13px}
+@media(max-width:760px){.seminar-grid{grid-template-columns:1fr}.seminar-status-foot{align-items:flex-start;flex-direction:column}}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:url" content="https://varis.kr/">
@@ -530,12 +541,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       <a href="#compare">가격 비교</a>
       <a href="#works">작품</a>
       <a href="#showcase">수강생</a>
+      <a href="#seminars">세미나</a>
       <a href="/partners">파트너</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a href="#apply" class="btn btn-accent btn-sm">상담 신청</a>
   </div>
-  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="#finder">과정 찾기</a><a href="#online-first">온라인 학습</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#faq">FAQ</a></div>
+  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="#finder">과정 찾기</a><a href="#online-first">온라인 학습</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a></div>
 </header>
 
 <main id="top">
@@ -1123,6 +1135,34 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   </div>
 </section>
 
+<!-- ── SEMINAR STATUS ─────────────────────────────── -->
+<section id="seminars" class="band seminar-status">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow">Seminar Field Notes</span>
+      <h2>세미나 현황</h2>
+      <p class="lead">SBS A&amp;T 미디어아트·테크 세미나의 현장 기록과 후속 웹진을 확인하세요.</p>
+    </div>
+    <div class="seminar-grid">
+      <article class="seminar-card">
+        <div class="seminar-meta">2026.12.05 · 1회차</div>
+        <h3>서로의 근황을 묻고, 다음 장면을 열다</h3>
+        <p>동문 네트워킹의 만족도와 대화 기록을 바탕으로 다음 모임의 방향을 정리했습니다.</p>
+        <div class="seminar-stats"><span>만족도 4.41/5</span><span>응답 22명</span><span>대화 37건</span></div>
+        <a href="https://semina.varis.kr/next-scene/" target="_blank" rel="noopener">1회차 웹진 읽기 →</a>
+      </article>
+      <article class="seminar-card">
+        <div class="seminar-meta">2026.12.19 · 2회차</div>
+        <h3>LED.ART 작품등록 어떻게 시작할까?</h3>
+        <p>작품 등록 절차, 대형 화면을 위한 기술 기준, 시장성과 작가의 시그니처를 함께 정리했습니다.</p>
+        <div class="seminar-stats"><span>이해도 4.6/5</span><span>응답 5명</span><span>LED.ART 입점 가이드</span></div>
+        <a href="https://semina.varis.kr/led-art/" target="_blank" rel="noopener">2회차 웹진 읽기 →</a>
+      </article>
+    </div>
+    <div class="seminar-status-foot"><span>두 회차의 전체 발행 현황과 다음 제안은 별도 아카이브에서 확인할 수 있습니다.</span><a class="btn btn-outline btn-sm" href="https://semina.varis.kr/seminar-status/" target="_blank" rel="noopener">세미나 아카이브 보기 →</a></div>
+  </div>
+</section>
+
 <!-- ── WORKS ──────────────────────────────────────── -->
 <section id="evidence" class="band">
   <div class="wrap">
@@ -1335,7 +1375,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         <a href="#c-pro">전문가 과정</a><a href="#c-elite">Elite Small Group</a><a href="#c-prem">Premium 1:1</a></div>
       <div class="fcol"><h4>안내</h4>
         <a href="#finder">과정 찾기</a><a href="#compare">가격 비교</a>
-        <a href="#works">작품</a><a href="#faq">FAQ</a><a href="#apply">상담 신청</a></div>
+        <a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a><a href="#apply">상담 신청</a></div>
       <div class="fcol"><h4>링크</h4>
         <a href="https://vod.varis.kr" target="_blank" rel="noopener">vod.varis.kr</a>
         <a href="https://ai.varis.kr" target="_blank" rel="noopener">ai.varis.kr</a>
