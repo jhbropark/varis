@@ -27,9 +27,10 @@ function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());
 gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
 gtag('config','G-FFGE099JDE',{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
+gtag('config','AW-18499844443');
 window.varisAnalyticsAllowed=false;
 try{window.varisAnalyticsAllowed=localStorage.getItem('varis_analytics_consent_v1')==='granted';}catch(e){}
-window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;try{var defaults={tracking_domain:location.hostname,page_path:location.pathname};if(name==='course_apply_click'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='intent_click';}if(name==='generate_lead'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='lead_accepted';}gtag('event',name,Object.assign(defaults,params||{}));}catch(e){}};
+window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;try{var defaults={site_id:'varis',event_name:name,tracking_domain:location.hostname,page_path:location.pathname,page_location:location.href};if(name==='course_apply_click'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='intent_click';}if(name==='generate_lead'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='lead_accepted';}var payload=Object.assign(defaults,params||{});gtag('event',name,payload);if(name==='generate_lead'&&payload.conversion_stage==='lead_accepted'){gtag('event','conversion',{send_to:'AW-18499844443/0FlfCPm9hJwdENvytPVE',value:1.0,currency:'KRW',site_id:'varis',tracking_domain:location.hostname});}}catch(e){}};
 </script>
 <script type="application/ld+json">
 {
@@ -1711,7 +1712,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
 <script>
 (function(){
   var KEY='varis_analytics_consent_v1', banner=document.getElementById('varisConsent');
-  function pageView(){if(!window.varisAnalyticsAllowed)return;try{gtag('event','page_view',{page_location:location.href,page_path:location.pathname,page_title:document.title,tracking_domain:location.hostname});}catch(e){}}
+  function pageView(){if(!window.varisAnalyticsAllowed)return;try{gtag('event','page_view',{site_id:'varis',event_name:'page_view',page_location:location.href,page_path:location.pathname,page_title:document.title,tracking_domain:location.hostname});}catch(e){}}
   function apply(choice){var granted=choice==='granted'; try{localStorage.setItem(KEY,choice);}catch(e){} window.varisAnalyticsAllowed=granted; gtag('consent','update',{analytics_storage:granted?'granted':'denied'}); if(granted)pageView(); if(banner)banner.hidden=true;}
   var saved=null; try{saved=localStorage.getItem(KEY);}catch(e){}
   if(saved==='granted'||saved==='denied')apply(saved); else if(banner)banner.hidden=false;
@@ -1735,7 +1736,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       try{
         if(!window.sessionStorage.getItem(key)){
           window.sessionStorage.setItem(key,'1');
-          window.gtag('event','tracking_health_ping',{tracking_domain:location.hostname,page_path:location.pathname,consent_state:'granted',tracking_ready:'ga4_loaded'});
+          window.gtag('event','tracking_health_ping',{site_id:'varis',event_name:'tracking_health_ping',tracking_domain:location.hostname,page_path:location.pathname,consent_state:'granted',tracking_ready:'ga4_loaded'});
         }
       }catch(e){}
       window.clearInterval(timer);
