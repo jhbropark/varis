@@ -1,7 +1,7 @@
 // Cloudflare Pages Function: VARIS 상담 채팅 리드 접수.
 // CRM 저장 성공만 접수 성공으로 반환하며, QA 요청은 qa=true로 분리한다.
-const RATE = new Map();
-const RATE_WINDOW = 10 * 60 * 1000;
+import { checkRateLimit } from '../../_shared/rate-limit.js';
+
 const RATE_MAX = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^0\d{8,10}$/;
@@ -39,16 +39,6 @@ function cleanAttribution(value) {
     current: pickTouch(o.current),
     first_touch: o.first_touch && typeof o.first_touch === 'object' ? pickTouch(o.first_touch) : null,
   };
-}
-function allowed(ip) {
-  const now = Date.now();
-  const recent = (RATE.get(ip) || []).filter((t) => now - t < RATE_WINDOW);
-  recent.push(now);
-  RATE.set(ip, recent);
-  if (RATE.size > 1000) {
-    for (const [key, times] of RATE) if (!times.some((t) => now - t < RATE_WINDOW)) RATE.delete(key);
-  }
-  return recent.length <= RATE_MAX;
 }
 function courseId(label) {
   const map = {
@@ -94,7 +84,9 @@ export async function onRequest(context) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (request.method === 'OPTIONS') return json({}, 204, origin);
   if (request.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405, origin);
-  if (!allowed(ip)) return json({ ok: false, reason: 'rate_limited' }, 429, origin);
+  const limit = await checkRateLimit(env, 'chat-lead', ip, RATE_MAX);
+  if (limit.unavailable) return json({ ok: false, reason: 'rate_limit_unavailable' }, 503, origin);
+  if (!limit.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: limit.retryAfter }, 429, origin);
 
   let body;
   try { body = await request.json(); } catch (_) { return json({ ok: false, reason: 'invalid_json' }, 400, origin); }
