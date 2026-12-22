@@ -580,6 +580,11 @@
     showNewAgentReplies();
     state.pollTimer = window.setInterval(showNewAgentReplies, 2500);
   }
+  function stopAgentPolling() {
+    if (!state.pollTimer) return;
+    window.clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
   function askRemote(text, persistOverride) {
     var messageId = 'visitor:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7);
     var shouldPersist = typeof persistOverride === 'boolean' ? persistOverride : state.persistReady;
@@ -629,12 +634,14 @@
         '에서 확인하실 수 있습니다.']);
       mainChips();
     }
+    if (state.persistReady) startAgentPolling();
     // 모바일 키보드가 바로 뜨지 않도록 입력칸이 아니라 제목에 포커스를 둔다.
     title.focus();
   }
 
   function closePanel(restoreFocus) {
     if (!isOpen()) return;
+    stopAgentPolling();
     panel.hidden = true;
     launch.setAttribute('aria-expanded', 'false');
     launch.setAttribute('aria-label', '상담 채팅 열기');
