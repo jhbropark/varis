@@ -1,6 +1,6 @@
 import {sendBrevoTransactional} from '../_brevo.js';
 
-const ALLOWED_DATES = new Set(['2026-11-29', '2026-12-13']);
+import { isOpenDate } from '../../oneday-schedule.js';
 const ALLOWED_ORIGINS = new Set(['https://varis.kr', 'https://www.varis.kr']);
 const WINDOW_SECONDS = 60;
 const DAY_SECONDS = 24 * 60 * 60;
@@ -189,7 +189,7 @@ export async function onRequestPost({request, env}) {
   const referrer = safe(body.referrer, 500);
 
   if (!name || phone.length < 9) return json({ok:false, reason:'missing_required'}, 400, origin);
-  if (!ALLOWED_DATES.has(desiredDate)) return json({ok:false, reason:'invalid_date'}, 400, origin);
+  if (!isOpenDate(desiredDate)) return json({ok:false, reason:'invalid_date'}, 400, origin);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ok:false, reason:'invalid_email'}, 400, origin);
   if (body.consent !== true) return json({ok:false, reason:'consent_required'}, 400, origin);
 

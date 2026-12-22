@@ -1,6 +1,8 @@
 // 원데이 세미나 신청 접수 — CRM intake로 전달 + Formspree 폴백
 // Vercel Serverless Function (Node). 신청 링크의 UTM/ref를 함께 저장한다.
 
+import { isOpenDate } from '../oneday-schedule.js';
+
 function json(res, status, body){
   res.statusCode = status;
   res.setHeader('Content-Type','application/json; charset=utf-8');
@@ -57,8 +59,7 @@ export default async function handler(req, res){
   const phone = phoneRaw.replace(/\D/g,'');
   const email = safe(body.email, 80).toLowerCase();
   const desired_date = safe(body.desired_date, 20);
-  const allowedDates = ['2026-11-29','2026-12-13'];
-  if(!allowedDates.includes(desired_date)) return json(res,400,{ok:false,reason:'invalid_date'});
+  if(!isOpenDate(desired_date)) return json(res,400,{ok:false,reason:'invalid_date'});
   const motive = safe(body.motive, 500);
   const inflow_path = safe(body.inflow_path, 30);
   const ref = safe(body.ref, 50);
