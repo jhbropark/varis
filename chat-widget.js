@@ -70,6 +70,14 @@
   ];
   var SENSITIVE_RE = /비밀번호|패스워드|password|주민등록|주민번호|카드\s?번호|계좌\s?번호|\bcvc\b/i;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var REQUEST_TIMEOUT_MS = 12000;
+  function fetchWithTimeout(url, options, timeout) {
+    if (!window.AbortController) return fetch(url, options);
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, timeout || REQUEST_TIMEOUT_MS);
+    var request = Object.assign({}, options || {}, { signal: controller.signal });
+    return fetch(url, request).then(function (res) { window.clearTimeout(timer); return res; }, function (err) { window.clearTimeout(timer); throw err; });
+  }
 
   var $ = function (id) { return document.getElementById(id); };
   var root = $('vchat');
@@ -147,7 +155,7 @@
   // ---------- 렌더링 헬퍼 ----------
   function scrollLog() { log.scrollTop = log.scrollHeight; }
   function recordMessage(role, text) {
-    if (!text || state.step) return;
+    if (!text) return;
     state.transcript.push({ role: role, content: String(text).slice(0, 4000), client_message_id: role + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7) });
     if (state.transcript.length > 100) state.transcript.shift();
   }
@@ -468,11 +476,11 @@
 
     // 결과에 따라 done(접수 완료·서버 미설정: 재제출 금지) 또는 retry(실패: 같은 카드로 다시 제출 가능)
     var outcome = 'retry';
-    fetch(CONFIG.leadEndpoint, {
+    fetchWithTimeout(CONFIG.leadEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload)
-    }).then(function (res) {
+    }, REQUEST_TIMEOUT_MS).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
         return { status: res.status, body: body || {} };
       });
@@ -483,7 +491,8 @@
       if (r.status === 400 && b.field) return onLeadInvalid(b.field);
       if (r.status === 429) return onLeadError('짧은 시간에 여러 번 접수되었습니다. 잠시 후 다시 시도해 주세요.', 'rate_limited');
       return onLeadError('전송에 실패했습니다. 잠시 후 다시 시도하거나 ' + CONFIG.supportEmail + ' 로 문의해 주세요.', 'error');
-    }).catch(function () {
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return onLeadError('응답 시간이 초과되었습니다. 다시 시도하거나 ' + CONFIG.supportEmail + ' 로 문의해 주세요.', 'timeout');
       onLeadError('네트워크 오류로 전송되지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
     }).then(function () {
       state.busy = false;
@@ -553,11 +562,11 @@
   // ---------- 저장된 대화·자동 답변·상담원 회신 ----------
   function syncTranscript(leadId) {
     var messages = state.transcript.slice();
-    return fetch(CONFIG.sessionEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, lead_id: leadId, consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString() }, messages: messages }) }).then(function (res) { if (!res.ok) throw new Error('sync_failed'); return res.json(); });
+    return fetchWithTimeout(CONFIG.sessionEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, lead_id: leadId, consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString() }, messages: messages }) }, 12000).then(function (res) { if (!res.ok) throw new Error('sync_failed'); return res.json(); });
   }
   function showNewAgentReplies() {
     if (!state.persistReady) return;
-    fetch(CONFIG.sessionEndpoint + '?session_id=' + encodeURIComponent(state.sessionId), { cache: 'no-store' }).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
+    fetchWithTimeout(CONFIG.sessionEndpoint + '?session_id=' + encodeURIComponent(state.sessionId), { cache: 'no-store' }, 8000).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
       if (!data || !Array.isArray(data.messages)) return;
       data.messages.forEach(function (message) {
         if (state.lastServerIds[message.id]) return;
@@ -574,7 +583,7 @@
   function askRemote(text, persistOverride) {
     var messageId = 'visitor:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7);
     var shouldPersist = typeof persistOverride === 'boolean' ? persistOverride : state.persistReady;
-    return fetch(CONFIG.answerEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, message: text, persist: shouldPersist, client_message_id: messageId }) }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { if (!res.ok || !data.ok) throw new Error(data.code || 'answer_failed'); return data; }); });
+    return fetchWithTimeout(CONFIG.answerEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, message: text, persist: shouldPersist, client_message_id: messageId }) }, 12000).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { if (!res.ok || !data.ok) throw new Error(data.code || 'answer_failed'); return data; }); });
   }
 
   // ---------- 입력 처리 ----------

@@ -1,3 +1,5 @@
+<webfetch-citation source_id="-_lv9rC33juIVBQVrtkLM" />
+
 <!-- analytics-domain-attribution -->
 <!DOCTYPE html>
 <html lang="ko">
@@ -1526,6 +1528,10 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     stage.innerHTML = html+'</div></div>';
     stage.querySelectorAll('.opt').forEach(function(btn){
       btn.addEventListener('click', function(){
+        if(step===0 && !window.__varisFinderStarted){
+          window.__varisFinderStarted=true;
+          if(window.varisTrack) window.varisTrack('course_finder_start');
+        }
         answers[step]=q.opts[+btn.dataset.i].w;
         if(step+1 < QUESTIONS.length) renderQuestion(step+1); else renderResult();
       });
@@ -1693,7 +1699,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   document.addEventListener('click',function(e){
     var el=e.target&&e.target.closest?e.target.closest('a,button'):null;
     if(!el)return;
-    if(el.matches('.finder .opt')&&!finderStarted){finderStarted=true;window.varisTrack('course_finder_start');}
+    if(el.matches('#finder .opt')&&!window.__varisFinderStarted){window.__varisFinderStarted=true;window.varisTrack('course_finder_start');}
     if(el.matches('.finder-consult,a[href="#apply"]'))window.varisTrack('course_apply_click',{course_id:el.getAttribute('data-course-id')||undefined});
     if(el.matches('[data-pay]'))window.varisTrack('begin_checkout',{product_id:el.getAttribute('data-pay')||undefined});
     if(el.matches('a[href*="kakao"]'))window.varisTrack('kakao_click');

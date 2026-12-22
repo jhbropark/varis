@@ -83,7 +83,7 @@ async function sendFormspree(payload, env) {
   try {
     const response = await fetch('https://formspree.io/f/' + id, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(10000),
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(5000),
     });
     return response.ok;
   } catch (_) { return false; }
@@ -155,9 +155,11 @@ export async function onRequest(context) {
   const crm = await sendCrm(crmPayload, env);
   if (!crm.ok) {
     if (!qa) {
-      await sendFormspree({ _subject: '[VARIS 채팅] 새 상담 신청', lead_id: requestId, 이름: name, 연락처: contact, 관심과정: course, 문의내용: message, ...crmAttribution, 유입페이지: attribution.page_url, 추천링크: attribution.referrer, crm_synced: 'false' }, env);
+      const fallback = sendFormspree({ _subject: '[VARIS 채팅] 새 상담 신청', lead_id: requestId, 이름: name, 연락처: contact, 관심과정: course, 문의내용: message, ...crmAttribution, 유입페이지: attribution.page_url, 추천링크: attribution.referrer, crm_synced: 'false' }, env);
+      if (context.waitUntil) context.waitUntil(fallback);
+      else await fallback;
     }
-    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured' }, 503, origin);
+    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', received: false, stored: false }, 503, origin);
   }
   return json({ ok: true, received: true, stored: true, id: crm.data.lead_id || requestId, qa, duplicate: !!crm.data.duplicate, crm_synced: true }, 200, origin);
 }
