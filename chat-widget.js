@@ -16,6 +16,8 @@
 
   var CONFIG = {
     leadEndpoint: '/api/chat/lead',
+    answerEndpoint: '/api/chat/answer',
+    sessionEndpoint: '/api/chat/session',
     privacyUrl: '/privacy/',
     supportEmail: 'varis@varis.kr',
     // 상담 운영시간은 아직 확정되지 않았다. 확정되면 문자열로 적는다. null 이면 '안내 준비 중'으로 답한다.
@@ -81,7 +83,7 @@
   var input = $('vchatInput');
   var sendBtn = $('vchatSend');
 
-  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false };
+  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, pollTimer: null };
 
   // ---------- gtag (기존 사이트 방식: typeof gtag === 'function' 가드) ----------
   function track(name, params) {
@@ -144,6 +146,11 @@
 
   // ---------- 렌더링 헬퍼 ----------
   function scrollLog() { log.scrollTop = log.scrollHeight; }
+  function recordMessage(role, text) {
+    if (!text || state.step) return;
+    state.transcript.push({ role: role, content: String(text).slice(0, 4000), client_message_id: role + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7) });
+    if (state.transcript.length > 100) state.transcript.shift();
+  }
 
   // parts: 문자열 또는 {href, label, external} 링크 객체
   function bot(parts) {
@@ -162,6 +169,8 @@
     });
     log.appendChild(d);
     scrollLog();
+    var textParts = (Array.isArray(parts) ? parts : [parts]).filter(function (p) { return typeof p === 'string'; }).join('');
+    recordMessage('assistant', textParts);
     return d;
   }
 
@@ -171,6 +180,7 @@
     d.textContent = text;
     log.appendChild(d);
     scrollLog();
+    recordMessage('visitor', text);
   }
 
   function setChips(items) {
@@ -445,6 +455,7 @@
     if (!state.lead.request_id) state.lead.request_id = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     var payload = {
       request_id: state.lead.request_id,
+      chat_session_id: state.sessionId,
       qa: /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search),
       name: state.lead.name,
       contact: state.lead.contact,
@@ -488,7 +499,10 @@
     // 기존 applyForm 과 같은 방식으로 리드 이벤트를 함께 남긴다.
     if (!receipt.duplicate) track('generate_lead', { form_id: 'chatLead', lead_type: 'consultation', page_location: location.href });
     }
+    var leadId = receipt.id || null;
     state.step = null;
+    state.persistReady = true;
+    syncTranscript(leadId).then(function () { startAgentPolling(); }).catch(function () { bot('상담 신청은 접수됐지만 대화 이력 연결이 지연되고 있습니다. 상담원 답변은 접수 기록을 기준으로 이어집니다.'); });
     state.lead = {};
     bot('상담 신청이 접수되었습니다. 입력하신 연락처로 담당자가 확인 후 연락드리겠습니다.');
     setInput(true);
@@ -536,6 +550,32 @@
     mainChips();
   }
 
+  // ---------- 저장된 대화·자동 답변·상담원 회신 ----------
+  function syncTranscript(leadId) {
+    var messages = state.transcript.slice();
+    return fetch(CONFIG.sessionEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, lead_id: leadId, consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString() }, messages: messages }) }).then(function (res) { if (!res.ok) throw new Error('sync_failed'); return res.json(); });
+  }
+  function showNewAgentReplies() {
+    if (!state.persistReady) return;
+    fetch(CONFIG.sessionEndpoint + '?session_id=' + encodeURIComponent(state.sessionId), { cache: 'no-store' }).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
+      if (!data || !Array.isArray(data.messages)) return;
+      data.messages.forEach(function (message) {
+        if (state.lastServerIds[message.id]) return;
+        state.lastServerIds[message.id] = true;
+        if (message.role === 'agent') bot('상담원: ' + message.content);
+      });
+    }).catch(function () { /* 다음 폴링에서 재시도 */ });
+  }
+  function startAgentPolling() {
+    if (state.pollTimer) return;
+    showNewAgentReplies();
+    state.pollTimer = window.setInterval(showNewAgentReplies, 2500);
+  }
+  function askRemote(text) {
+    var messageId = 'visitor:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7);
+    return fetch(CONFIG.answerEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, message: text, persist: state.persistReady, client_message_id: messageId }) }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { if (!res.ok || !data.ok) throw new Error(data.code || 'answer_failed'); return data; }); });
+  }
+
   // ---------- 입력 처리 ----------
   function handleSend() {
     if (input.disabled) return;
@@ -547,6 +587,10 @@
 
     if (state.step) return handleLeadText(text);
 
+    if (state.persistReady) {
+      setInput(false, '답변을 확인하는 중…');
+      return askRemote(text).then(function (result) { bot(result.answer); setInput(true); startAgentPolling(); }).catch(function () { bot('자동 답변 연결이 잠시 지연되고 있습니다. 상담 신청을 남겨 주시면 상담원이 대화 이력과 함께 확인합니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
+    }
     var topic = matchTopic(text);
     if (topic === 'course') return askCourseType();
     if (topic === 'fee') return answerFee();

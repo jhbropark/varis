@@ -101,6 +101,7 @@ export async function onRequest(context) {
   if (body.website || body.url || body.honeypot) return json({ ok: true, received: true, duplicate: false, honeypot: true }, 200, origin);
 
   const requestId = safe(body.request_id || body.lead_id, 128) || 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const chatSessionId = safe(body.chat_session_id || body.session_id, 120);
   const name = safe(body.name, 30);
   const contactRaw = safe(body.contact, 120);
   const digits = contactRaw.replace(/[\s-]/g, '');
@@ -146,6 +147,7 @@ export async function onRequest(context) {
     goal: '',
     start: 'chat-widget',
     attendance: 'unknown',
+    ...(chatSessionId ? { chat_session_id: chatSessionId } : {}),
     consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString(), policy_url: 'https://varis.kr/privacy' },
     attribution: crmAttribution,
     qa,
