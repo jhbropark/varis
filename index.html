@@ -1,3 +1,5 @@
+<webfetch-citation source_id="-_lv9rC33juIVBQVrtkLM" />
+
 <!-- analytics-domain-attribution -->
 <!DOCTYPE html>
 <html lang="ko">
@@ -130,7 +132,7 @@ window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;
       "description":"AI Graphics·3D 제작을 시작하는 사람을 위한 VOD·실무·전문가 과정 안내",
       "isPartOf":{"@id":"https://varis.kr/#website"},
       "about":{"@id":"https://varis.kr/#organization"},
-      "inLanguage":"ko-KR","dateModified":"2026-12-15"
+      "inLanguage":"ko-KR","dateModified":"2026-12-22"
     },
     {
       "@type":"ItemList",
@@ -1132,7 +1134,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       <h2 style="font-size:clamp(18px,2.5vw,24px); margin:8px 0;">미디어아트 원데이 체험 세미나</h2>
       <p style="color:var(--ink2); font-size:14px; margin:0;">실무 파이프라인을 하루에 경험하고, 나에게 맞는 과정을 찾으세요.</p>
     </div>
-    <a href="/oneday" class="btn btn-accent">원데이 세미나 신청 →</a>
+    <a href="/oneday" class="btn btn-accent">원데이 세미나 일정 보기 →</a>
   </div>
 </section>
 
@@ -1693,7 +1695,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   document.addEventListener('click',function(e){
     var el=e.target&&e.target.closest?e.target.closest('a,button'):null;
     if(!el)return;
-    if(el.matches('.finder .opt')&&!finderStarted){finderStarted=true;window.varisTrack('course_finder_start');}
+    if(el.matches('#finder .opt')&&!finderStarted){finderStarted=true;window.varisTrack('course_finder_start');}
     if(el.matches('.finder-consult,a[href="#apply"]'))window.varisTrack('course_apply_click',{course_id:el.getAttribute('data-course-id')||undefined});
     if(el.matches('[data-pay]'))window.varisTrack('begin_checkout',{product_id:el.getAttribute('data-pay')||undefined});
     if(el.matches('a[href*="kakao"]'))window.varisTrack('kakao_click');
