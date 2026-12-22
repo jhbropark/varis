@@ -571,9 +571,10 @@
     showNewAgentReplies();
     state.pollTimer = window.setInterval(showNewAgentReplies, 2500);
   }
-  function askRemote(text) {
+  function askRemote(text, persistOverride) {
     var messageId = 'visitor:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7);
-    return fetch(CONFIG.answerEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, message: text, persist: state.persistReady, client_message_id: messageId }) }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { if (!res.ok || !data.ok) throw new Error(data.code || 'answer_failed'); return data; }); });
+    var shouldPersist = typeof persistOverride === 'boolean' ? persistOverride : state.persistReady;
+    return fetch(CONFIG.answerEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, message: text, persist: shouldPersist, client_message_id: messageId }) }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { if (!res.ok || !data.ok) throw new Error(data.code || 'answer_failed'); return data; }); });
   }
 
   // ---------- 입력 처리 ----------
@@ -597,8 +598,8 @@
     if (topic === 'hours') return answerHours();
     if (topic === 'privacy') return answerPrivacy();
     if (topic === 'lead') return startLead();
-    bot('정확히 답변드리기 어려운 질문이에요. 상담 신청을 남겨 주시면 담당자가 직접 답변드리겠습니다.');
-    setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]);
+    setInput(false, '답변을 확인하는 중…');
+    return askRemote(text, false).then(function (result) { bot(result.answer); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); }).catch(function () { bot('정확히 답변드리기 어려운 질문이에요. 상담 신청을 남겨 주시면 담당자가 직접 답변드리겠습니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
   }
 
   // ---------- 열기/닫기/포커스 ----------
