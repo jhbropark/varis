@@ -219,6 +219,14 @@ header.site{position:sticky;top:0;z-index:60;background:rgba(21,23,28,.86);
 .hdr nav{margin-left:auto;display:flex;gap:20px;font-size:14px;color:var(--ink2)}
 .hdr nav a:hover{color:var(--ink)}
 @media(max-width:900px){.hdr nav{display:none}}
+@media(min-width:901px) and (max-width:1040px){
+  .hdr{gap:12px}
+  .hdr nav{gap:10px;font-size:13px}
+}
+@media(max-width:360px){
+  .hdr{gap:10px}
+  .hdr .logo{font-size:14px;gap:6px}
+}
 .mobile-quick{display:none}
 @media(max-width:900px){.mobile-quick{display:flex;gap:8px;overflow-x:auto;padding:8px 18px 10px;border-top:1px solid var(--line-soft);scrollbar-width:none}.mobile-quick::-webkit-scrollbar{display:none}.mobile-quick a{flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:7px 11px;color:var(--ink2);font-size:12px;white-space:nowrap;text-decoration:none}.mobile-quick a:hover,.mobile-quick a:focus-visible{border-color:var(--accent);color:var(--accent)}}
 
@@ -261,6 +269,46 @@ header.site{position:sticky;top:0;z-index:60;background:rgba(21,23,28,.86);
 .lc .go:hover{gap:9px}
 .lc .badge{position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:9.5px;font-weight:700;
   letter-spacing:.08em;color:var(--accent);border:1px solid var(--accent-deep);border-radius:5px;padding:2px 6px}
+
+/* Course outcomes */
+#online-first .lead{max-width:none}
+.outcomes{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:28px;text-align:left}
+.outcomes th,.outcomes td{padding:19px 22px 19px 0;border-bottom:1px solid var(--line)}
+.outcomes thead th{padding-block:0 12px;color:var(--ink2);font-size:13px;font-weight:600}
+.outcomes thead th:first-child{width:21%}
+.outcomes tr>:last-child{width:156px;padding-right:0}
+.outcomes tbody th{font-size:17px;font-weight:800;line-height:1.4;letter-spacing:-.02em}
+.outcomes tbody th span{display:block;color:var(--rc);font-size:13px;font-weight:700;margin-bottom:5px}
+.outcomes td{font-size:14px;color:var(--ink2);line-height:1.6;text-wrap:pretty}
+.outcomes td b{display:none}
+.outcome-actions,.outcome-sources{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.outcome-actions a{min-height:44px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.outcome-actions a:last-child{color:var(--accent-soft);min-width:48px}
+.outcome-actions a:last-child:hover,.outcome-sources a:hover{color:var(--accent)}
+.outcome-sources{margin-top:12px;gap:0 20px;font-size:14px}
+.outcome-sources span{color:var(--ink2)}
+.outcome-sources a{padding:11px 0;text-decoration:underline;text-underline-offset:4px}
+#online-first a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:900px){
+  #online-first{padding-block:36px}
+  #online-first,#showcase,#works,#apply,.course{scroll-margin-top:60px}
+  .outcomes,.outcomes tbody,.outcomes tr,.outcomes th,.outcomes td{display:block}
+  .outcomes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .outcomes{margin-top:22px;border-top:1px solid var(--line)}
+  .outcomes tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;
+    border-bottom:1px solid var(--line);padding:20px 0}
+  .outcomes th,.outcomes td,.outcomes tr>:last-child{padding:0;border:0;width:auto}
+  .outcomes tbody th,.outcomes td:last-child{grid-column:1/-1}
+  .outcomes tbody th{font-size:19px}
+  .outcomes td b{display:block;font-size:13px;color:var(--ink);margin-bottom:2px}
+  .outcome-actions{margin-top:4px;gap:24px}
+}
+@media(max-width:600px){
+  .outcomes tbody tr{grid-template-columns:minmax(0,1fr)}
+  .outcomes td b{display:inline;margin-right:8px}
+  .outcome-sources{gap:0 16px}
+  .outcome-sources span{flex-basis:100%}
+}
 
 /* finder */
 #finder .inner{width:100%;max-width:620px;margin:0 auto;
@@ -544,7 +592,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     <nav>
       <a href="#ladder">전체 과정</a>
       <a href="#finder">과정 찾기</a>
-      <a href="#online-first">온라인 학습</a>
+      <a href="#online-first">결과물 비교</a>
       <a href="#courses">과정 상세</a>
       <a href="#compare">가격 비교</a>
       <a href="#works">작품</a>
@@ -555,7 +603,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     </nav>
     <a href="#apply" class="btn btn-accent btn-sm">상담 신청</a>
   </div>
-  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="#finder">과정 찾기</a><a href="#online-first">온라인 학습</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a></div>
+  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="#finder">과정 찾기</a><a href="#online-first">결과물 비교</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a></div>
 </header>
 
 <main id="top">
@@ -566,7 +614,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     <span class="eyebrow">Online-first · AI 3D · AI Video Practice</span>
     <h1>AI 3D에서<br /><em>AI 영상 실무까지.</em></h1>
     <p>오프라인 이동 없이 AI 3D 제작 VOD 42차시에서 AI 영상 실무 프로젝트까지. 필요한 경우에만 전문가 과정과 멘토링으로 다음 단계를 선택하세요.</p>
-    <div class="hero-current" style="margin:24px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(106,163,224,.10);color:var(--ink2);font-size:14px;line-height:1.55"><strong style="color:#8bb8ea">온라인 우선</strong> · 강의만 쌓지 않고 기획, 제작, 마감, 업로드까지 한 편을 완성하는 구조입니다 · <a href="#online-first" style="color:#8bb8ea;text-decoration:underline">학습 흐름 보기 →</a></div>
+    <div class="hero-current" style="margin:24px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(106,163,224,.10);color:var(--ink2);font-size:14px;line-height:1.55"><strong style="color:#8bb8ea">온라인 우선</strong> · 강의만 쌓지 않고 기획, 제작, 마감, 업로드까지 한 편을 완성하는 구조입니다 · <a href="#online-first" style="color:#8bb8ea;text-decoration:underline">과정별 결과물 비교 →</a></div>
     <div class="hero-cta">
       <a href="#finder" class="btn btn-accent btn-lg">30초 진단으로 찾기</a>
       <a href="#ladder" class="btn btn-outline btn-lg">전체 과정 한눈에</a>
@@ -629,39 +677,77 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   </div>
 </section>
 
-<!-- ── ONLINE FIRST ───────────────────────────────── -->
-<section id="online-first" class="band">
+<!-- ── COURSE OUTCOMES ────────────────────────────── -->
+<section id="online-first" class="band" aria-labelledby="outcomes-title">
   <div class="wrap">
-    <div class="center">
-      <span class="eyebrow">Online-first Learning</span>
-      <h2>강의를 쌓는 대신, 결과물을 쌓습니다</h2>
-      <p class="lead">VARIS의 온라인 경로는 AI 3D 기초와 AI 영상 실무를 하나의 제작 흐름으로 연결합니다.</p>
-    </div>
-    <div class="cgrid" style="margin-top:26px">
-      <div class="cbox">
-        <h4>01 · AI 3D Foundation</h4>
-        <ul>
-          <li>42차시 VOD로 AI 이미지, Blender, Unreal, Houdini 흐름을 익힙니다</li>
-          <li>필요한 강의실부터 시작하고 3개월 동안 반복 학습합니다</li>
-          <li>프로젝트 파일과 프롬프트 템플릿으로 바로 따라 만듭니다</li>
-        </ul>
-      </div>
-      <div class="cbox">
-        <h4>02 · AI Video Practice</h4>
-        <ul>
-          <li>목표, 예산, 납품 규격에 맞춰 도구를 선택합니다</li>
-          <li>생성, 보조, 편집 도구를 조합해 한 편을 제작합니다</li>
-          <li>프로젝트와 크리틱으로 포트폴리오 결과물을 정리합니다</li>
-        </ul>
-      </div>
-      <div class="cbox plain">
-        <h4>03 · Optional Mentoring</h4>
-        <ul>
-          <li>혼자 막힌 작업은 온라인 코칭으로 진단합니다</li>
-          <li>더 밀도 높은 피드백이 필요하면 소그룹 또는 1:1을 선택합니다</li>
-          <li>오프라인 전문가 과정은 온라인 학습의 다음 단계입니다</li>
-        </ul>
-      </div>
+    <span class="eyebrow">Portfolio Guide</span>
+    <h2 id="outcomes-title">포트폴리오에 무엇을 남길까요?</h2>
+    <p class="lead">만들고 싶은 결과물에 맞춰 여섯 과정의 작업 예시를 비교해 보세요.</p>
+    <table class="outcomes" aria-labelledby="outcomes-title">
+      <thead>
+        <tr><th scope="col">과정과 결과물</th><th scope="col">작업 예시</th><th scope="col">포트폴리오 구성 팁</th><th scope="col">과정 안내</th></tr>
+      </thead>
+      <tbody>
+        <tr style="--rc:var(--c-vod)">
+          <th scope="row"><span>입문 VOD</span>15초 3D 루프</th>
+          <td><b aria-hidden="true">작업 예시</b>AI로 만든 구름을 Blender에서 움직여 첫 장면과 마지막 장면을 자연스럽게 잇습니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>콘티와 영상을 나란히 놓고, 반복 구간에서 손본 프레임을 표시하세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-vod" class="btn btn-outline btn-sm" aria-label="입문 VOD 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="vod" aria-label="입문 VOD 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+        <tr style="--rc:var(--c-ai)">
+          <th scope="row"><span>AI 영상 실무</span>15초 제품 광고 두 편</th>
+          <td><b aria-hidden="true">작업 예시</b>향수 광고의 첫 컷을 바꿔 봅니다. 한 편은 유리병, 다른 한 편은 숲으로 시작합니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>두 광고의 첫 3초를 비교하고, 장면 생성에 쓴 AI 도구와 선택 이유를 적어보세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-ai" class="btn btn-outline btn-sm" aria-label="AI 영상 실무 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="ai" aria-label="AI 영상 실무 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+        <tr style="--rc:var(--c-pro)">
+          <th scope="row"><span>전문가 과정</span>인터랙티브 전시 장면</th>
+          <td><b aria-hidden="true">작업 예시</b>Unreal Engine에서 관객의 움직임에 따라 벽면의 빛이 번지는 장면을 설계합니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>공간 배치도와 작동 영상을 묶고, 내가 맡은 부분과 빛이 반응하는 조건을 적어보세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-pro" class="btn btn-outline btn-sm" aria-label="전문가 과정 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="pro" aria-label="전문가 과정 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+        <tr style="--rc:var(--c-elite)">
+          <th scope="row"><span>소그룹 멘토링</span>파티클 모션 시안</th>
+          <td><b aria-hidden="true">작업 예시</b>Houdini에서 입자의 속도와 밀도를 바꿔 보고, 동료들과 움직임을 비교합니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>테스트 영상과 최종안을 나란히 놓고, 동료의 의견을 반영한 부분을 짚어보세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-elite" class="btn btn-outline btn-sm" aria-label="소그룹 멘토링 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="elite" aria-label="소그룹 멘토링 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+        <tr style="--rc:var(--c-prem)">
+          <th scope="row"><span>1:1 멘토링</span>개인 대표작</th>
+          <td><b aria-hidden="true">작업 예시</b>물결이 글자로 변하는 장면을 만들며 멘토와 카메라 동선과 합성 타이밍을 다듬습니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>대표 영상에 시뮬레이션, 렌더, 합성 단계별 화면을 붙여 제작 과정을 보여주세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-prem" class="btn btn-outline btn-sm" aria-label="1:1 멘토링 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="prem" aria-label="1:1 멘토링 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+        <tr style="--rc:var(--ink2)">
+          <th scope="row"><span>온라인 코칭</span>기존 작업 수정 계획</th>
+          <td><b aria-hidden="true">작업 예시</b>이미 만든 영상에서 주인공이 배경에 묻히는 원인을 조명과 색 대비로 나눠 점검합니다.</td>
+          <td><b aria-hidden="true">포트폴리오 팁</b>수정할 순서를 기록하세요. 직접 고친 뒤에는 같은 프레임을 골라 전후를 비교해 보세요.</td>
+          <td><div class="outcome-actions">
+            <a href="#c-coach" class="btn btn-outline btn-sm" aria-label="온라인 코칭 상세 보기">상세 보기</a>
+            <a href="#apply" data-course-id="coach" aria-label="온라인 코칭 상담">상담 <span aria-hidden="true">→</span></a>
+          </div></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="outcome-sources">
+      <span>실제 사례 보기</span>
+      <a href="#showcase">수강생 프로젝트</a>
+      <a href="#works">운영사 SIA.HAUS 작품</a>
     </div>
   </div>
 </section>
@@ -1192,7 +1278,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     <div class="center">
       <span class="eyebrow">Works · SIA.HAUS</span>
       <h2>VARIS를 이끄는 SIA.HAUS의 실제 작업</h2>
-      <p class="lead">교육 사례가 아니라, 실제로 공간에 설치되고 상영된 AI Graphics입니다.</p>
+      <p class="lead">운영사 SIA.HAUS가 공간에 설치하고 상영한 작품입니다. 수강생 작업과는 구분됩니다.</p>
     </div>
     <div class="works">
       <a class="wk-tile" href="https://www.behance.net/sia_haus" target="_blank" rel="noopener">
@@ -1568,6 +1654,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       for(var i=0;i<sel.options.length;i++){ if(sel.options[i].textContent.indexOf(labels[id])===0){ sel.selectedIndex=i; break; } }
     }
   }
+
+  document.querySelectorAll('#online-first a[data-course-id]').forEach(function(link){
+    link.addEventListener('click', function(event){
+      if(event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      selectApplyCourse(link.dataset.courseId);
+    });
+  });
 
   function renderResult(){
     setProgress(QUESTIONS.length);

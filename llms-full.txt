@@ -17,7 +17,22 @@
 - VARIS AI — AI 영상 도구 실무: https://varis.kr/#c-ai
 - 이머시브 AI Graphics·테크 전문가 과정: https://varis.kr/#c-pro
 - houdini Elite Small Group: https://varis.kr/#c-elite
-- houdini Premium 1:1: https://varis.kr/#c-mentor
+- houdini Premium 1:1: https://varis.kr/#c-prem
+- houdini 온라인 코칭: https://varis.kr/#c-coach
+
+## 과정별 작업 예시와 포트폴리오 구성
+
+비교 안내: https://varis.kr/#online-first
+아래는 작업 예시이며, 실제 수강생 작품이나 수료·취업 보장 사례가 아닙니다.
+
+- 입문 VOD: 15초 3D 루프 영상, 콘티와 반복 구간의 수정 프레임
+- AI 영상 실무: 첫 장면이 다른 15초 제품 광고 두 편, 도구 선택 이유와 첫 3초 비교
+- 전문가 과정: 관객에게 반응하는 전시 장면, 공간 배치도와 작동 영상, 본인 역할
+- 소그룹 멘토링: 파티클 모션 테스트, 최종안과 그룹 피드백 반영 내역
+- 1:1 멘토링: 개인 대표작, 시뮬레이션·렌더·합성 단계별 화면
+- 온라인 코칭: 기존 작업 진단과 수정 계획, 직접 수정한 뒤 같은 프레임의 전후 비교
+
+수강생 프로젝트(https://varis.kr/#showcase)와 운영사 SIA.HAUS의 작품(https://varis.kr/#works)은 서로 다른 자료입니다.
 
 ## 원데이 세미나
 

@@ -19,10 +19,12 @@
 
 ## 과정 경로
 
+- [과정별 결과물 비교](https://varis.kr/#online-first): 입문 VOD, AI 영상 실무, 전문가 과정, 소그룹, 1:1, 온라인 코칭의 작업 예시와 포트폴리오 구성 팁
 - [AI 3D 제작 VOD 5개 과정](https://vod.varis.kr/): 42차시 · 3개월 이용
 - [VARIS AI](https://ai.varis.kr/): AI 영상 도구 29개 실무 교육
 - [전문가 과정](https://pro.varis.kr/): 6개월 AI Graphics·테크 전문가 과정
 - [Houdini 멘토링](https://houdini.varis.kr/): 소수정예 그룹·1:1 제작 멘토링
+- [온라인 코칭](https://varis.kr/#c-coach): 기존 작업 진단과 수정 방향 피드백
 - [VARIS Insight](https://insight.varis.kr/): AI Graphics·3D 제작 가이드와 도구 리뷰
 
 ## 사실성 원칙
