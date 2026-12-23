@@ -36,8 +36,9 @@ export async function onRequest(context) {
 
   // Fail closed: without an explicitly configured authoritative sink, never claim that
   // the event entered the conversion ledger. GA4 remains a separate reference signal.
-  const sinkUrl = safe(env.CONVERSION_EVENT_SINK_URL, 500);
-  const sinkKey = env.CONVERSION_EVENT_SINK_KEY;
+  const crmUrl = safe(env.CRM_INTAKE_URL || env.CRM_API_URL, 500);
+  const sinkUrl = safe(env.CONVERSION_EVENT_SINK_URL || (crmUrl ? new URL('/api/crm/conversion-event', crmUrl).href : ''), 500);
+  const sinkKey = env.CONVERSION_EVENT_SINK_KEY || env.CRM_INTAKE_KEY || env.CRM_WORKER_KEY;
   if (!sinkUrl || !sinkKey) {
     return json({ ok: false, accepted: false, authoritative: false, code: 'event_sink_not_configured', event_id: validation.event.event_id }, 503, origin);
   }

@@ -25,10 +25,11 @@ export async function onRequest(context) {
   if (request.method === 'OPTIONS') return json({}, 204, origin);
   if (request.method !== 'GET') return json({ ok: false, code: 'method_not_allowed' }, 405, origin);
 
-  const expectedKey = env.CONVERSION_REPORT_KEY || env.REPORT_KEY || env.ADMIN_SECRET;
+  const expectedKey = env.CONVERSION_REPORT_KEY || env.REPORT_KEY || env.ADMIN_SECRET || env.CRM_INTAKE_KEY || env.CRM_WORKER_KEY;
   if (!expectedKey || providedKey(request) !== expectedKey) return json({ ok: false, code: 'report_auth_required' }, 401, origin);
 
-  const reportUrl = env.CONVERSION_REPORT_URL;
+  const crmUrl = env.CRM_INTAKE_URL || env.CRM_API_URL;
+  const reportUrl = env.CONVERSION_REPORT_URL || (crmUrl ? new URL('/api/crm/conversion-report', crmUrl).href : '');
   if (!reportUrl) return json({ ok: false, code: 'conversion_report_not_configured', authoritative: false }, 503, origin);
 
   let upstream;
