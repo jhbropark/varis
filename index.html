@@ -1830,6 +1830,8 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         first_touch:firstTouch
       }
     };
+    window.varisTrack('lead_id_issued',{lead_id:leadId,event_id:eventId,flow_id:flowId,is_qa:isQa,issuance_status:'client_generated'});
+    window.varisTrack('lead_intent',{lead_id:leadId,event_id:eventId,flow_id:flowId,is_qa:isQa,form_id:form.id||''});
     btn.disabled=true; btn.textContent='전송 중…'; msg.textContent=''; msg.className='fmsg';
     fetch(form.action,{method:'POST',body:JSON.stringify(payload),headers:{'Accept':'application/json','Content-Type':'application/json'}})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok){var err=new Error(data.reason||'fail');err.data=data;throw err;}return data;});})
@@ -1867,6 +1869,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   if(msg&&window.MutationObserver)new MutationObserver(function(){
     if(!leadSent&&msg.classList.contains('ok')&&!window.__varisLeadQa){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined,event_id:window.__varisLeadEventId||undefined,flow_id:window.varisFlowId||undefined,is_qa:false,submission_status:'crm_synced'});}
   }).observe(msg,{subtree:true,childList:true,attributes:true});
+  document.querySelectorAll('form').forEach(function(form){var started=false;form.addEventListener('focusin',function(){if(started)return;started=true;window.varisTrack('form_start',{form_id:form.id||'',form_action:(form.getAttribute('action')||location.pathname).split('?')[0]});});});
 })();
 </script>
 <div id="varisConsent" class="consent-banner" role="dialog" aria-live="polite" aria-label="분석 쿠키 동의" aria-describedby="varisConsentCopy" hidden><div class="consent-title">사이트 이용 분석 안내</div><div id="varisConsentCopy" class="consent-copy">서비스 개선을 위해 익명 방문 통계를 측정합니다. 허용하지 않아도 사이트 이용에는 제한이 없습니다.</div><div class="consent-actions"><button type="button" data-varis-consent="deny">거부</button><button type="button" data-varis-consent="grant">허용</button></div></div>
