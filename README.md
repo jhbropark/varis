@@ -88,3 +88,13 @@ node --test tests/api-limits.test.mjs tests/chat-widget-static.test.mjs
 ```
 
 브라우저 수동 검수는 `https://varis.kr/?qa=1`에서 진행한다. QA 모드에서는 GA4 이벤트를 보내지 않으므로, 실제 사용자 전환과 섞이지 않는다.
+
+## 전환 성공 증거 원장
+
+`CONVERSION_EVIDENCE.md`와 `functions/_shared/conversion-evidence.js`가 전환 단계·권위 증거·성공 승격 조건의 단일 계약이다.
+
+- 이벤트 수집 게이트: `/api/conversion-event`
+- 공식 원장 읽기 게이트: `/api/conversion-report` (REPORT_KEY 인증 필요)
+- 공식 원장 sink가 없으면 `503 event_sink_not_configured`를 반환한다.
+- GA4·SMTP·로컬 CRM은 참고 신호이며 성공 원장으로 승격하지 않는다.
+- 테스트: `node --test tests/api-limits.test.mjs tests/chat-widget-static.test.mjs tests/conversion-evidence.test.mjs`

@@ -68,3 +68,11 @@ test('CRM success response exposes an authoritative stage and record status', as
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('Chat lead success attempts authoritative conversion recording without blocking the UI', () => {
+  assert.match(widget, /conversionEndpoint:\s*['"]\/api\/conversion-event['"]/);
+  assert.match(widget, /function recordConversionEvent\(eventName, receipt\)/);
+  assert.match(widget, /recordConversionEvent\(['"]consultation_consent['"], receipt\)/);
+  assert.match(widget, /status: 'not_recorded'/);
+});

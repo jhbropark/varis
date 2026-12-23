@@ -18,6 +18,7 @@
     leadEndpoint: '/api/chat/lead',
     answerEndpoint: '/api/chat/answer',
     sessionEndpoint: '/api/chat/session',
+    conversionEndpoint: '/api/conversion-event',
     privacyUrl: '/privacy/',
     supportEmail: 'varis@varis.kr',
     // 상담 운영시간은 아직 확정되지 않았다. 확정되면 문자열로 적는다. null 이면 '안내 준비 중'으로 답한다.
@@ -102,7 +103,7 @@
   var TRACK_EVENTS = {
     chat_open: true, chat_close: true, chat_state_change: true, chat_quick_reply: true, chat_message_send: true, chat_answer_result: true,
     chat_course_recommend: true, chat_course_click: true, chat_lead_start: true, chat_lead_step: true, chat_lead_cancel: true,
-    chat_lead_consent_view: true, chat_lead_submit_attempt: true, chat_lead_submit: true, chat_lead_result: true, generate_lead: true
+    chat_lead_consent_view: true, chat_lead_submit_attempt: true, chat_lead_submit: true, chat_lead_result: true, chat_authoritative_event: true, generate_lead: true
   };
   var state = { step: null, flowState: FLOW.CLOSED, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
   var QA = /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
@@ -128,6 +129,25 @@
     state.flowState = Object.keys(FLOW).some(function (key) { return FLOW[key] === next; }) ? next : FLOW.IDLE;
     panel.setAttribute('data-chat-state', state.flowState);
     if (previous !== state.flowState) track('chat_state_change', Object.assign({ previous_state: previous, next_state: state.flowState }, meta || {}));
+  }
+  function recordConversionEvent(eventName, receipt) {
+    var recordId = receipt && (receipt.id || receipt.lead_id);
+    var authoritative = !!(receipt && receipt.crm_synced === true && recordId);
+    var eventId = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : 'chat-event-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    var payload = {
+      schema_version: '2026-12-conversion-evidence-v1',
+      event_id: eventId,
+      journey_id: state.sessionId,
+      event_name: eventName,
+      occurred_at: new Date().toISOString(),
+      source: 'varis_chat',
+      evidence: { source: 'crm', record_id: recordId || 'unavailable', authoritative: authoritative, verified_at: new Date().toISOString() },
+      metadata: { chat_version: CHAT_VERSION, record_status: receipt && receipt.record_status || 'unknown' }
+    };
+    return fetchWithTimeout(CONFIG.conversionEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) }, 8000)
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { if (!res.ok || !body.ok || body.authoritative !== true) throw new Error(body.code || 'conversion_event_not_authoritative'); return body; }); })
+      .then(function (body) { track('chat_authoritative_event', { status: 'accepted', stage: body.stage || 'consultation_consent' }); return body; })
+      .catch(function (err) { track('chat_authoritative_event', { status: 'not_recorded', reason: err && err.message ? err.message : 'unknown' }); return { accepted: false }; });
   }
 
   // ---------- attribution: 기존 varis_src first-touch 구조와 연결 ----------
@@ -567,6 +587,7 @@
     state.persistReady = true;
     syncTranscript(leadId).then(function () { startAgentPolling(); }).catch(function () { bot('상담 신청은 접수됐지만 대화 이력 연결이 지연되고 있습니다. 상담원 답변은 접수 기록을 기준으로 이어집니다.'); });
     state.lead = {};
+    recordConversionEvent('consultation_consent', receipt);
     bot('상담 신청이 접수되었습니다. 입력하신 연락처로 담당자가 확인 후 연락드리겠습니다.');
     setInput(true);
     mainChips();
