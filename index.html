@@ -195,6 +195,8 @@ h2{font-size:clamp(23px,3.5vw,33px);font-weight:800;letter-spacing:-.03em;line-h
 h2 em{font-style:normal;color:var(--accent)}
 .lead{color:var(--ink2);font-size:clamp(15px,1.8vw,17px);max-width:62ch}
 .band{background:var(--band);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.youth-feature{display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:center}
+@media(max-width:760px){.youth-feature{grid-template-columns:1fr}}
 .center{text-align:center}
 .center .lead{margin-left:auto;margin-right:auto}
 
@@ -600,10 +602,11 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       <a href="#seminars">세미나</a>
       <a href="/partners">파트너</a>
       <a href="#faq">FAQ</a>
+      <a href="/youth-ai-graphics">청소년 AI</a>
     </nav>
     <a href="#apply" class="btn btn-accent btn-sm">상담 신청</a>
   </div>
-  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="#finder">과정 찾기</a><a href="#online-first">결과물 비교</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a></div>
+  <div class="wrap mobile-quick" aria-label="빠른 메뉴"><a href="/youth-ai-graphics">청소년 AI</a><a href="#finder">과정 찾기</a><a href="#online-first">결과물 비교</a><a href="#compare">가격 비교</a><a href="#works">작품</a><a href="#seminars">세미나</a><a href="#faq">FAQ</a></div>
 </header>
 
 <main id="top">
@@ -673,6 +676,23 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         <span class="pr">월 65만 × 6</span>
         <a class="go" href="#c-prem">과정 보기 →</a>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── YOUTH AI GRAPHICS ─────────────────────────── -->
+<section id="youth-ai" class="band">
+  <div class="wrap youth-feature">
+    <div>
+      <span class="eyebrow">VARIS YOUTH · AI GRAPHICS</span>
+      <h2>중학생·고등학생을 위한<br /><em>AI GRAPHICS 프로젝트 트랙</em></h2>
+      <p class="lead">아이디어를 고르고, AI 이미지·3D·영상 도구를 조합해 한 편의 결과물로 완성합니다. 현재 1기 관심 등록을 받고 있습니다.</p>
+      <div class="hero-cta" style="margin-top:20px"><a href="/youth-ai-graphics" class="btn btn-accent">서비스 페이지 보기</a><a href="/youth-ai-graphics#apply" class="btn btn-outline">1기 관심 등록</a></div>
+    </div>
+    <div style="border:1px solid var(--line);border-radius:14px;padding:22px;background:rgba(106,163,224,.08)">
+      <div style="font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--blue);font-weight:700">4 WEEK OUTPUT</div>
+      <div style="font-size:22px;font-weight:800;margin-top:10px">AI GRAPHICS 1편</div>
+      <p style="font-size:13px;color:var(--muted);margin-top:6px">기획 카드 · 제작 과정 · 최종 결과물</p>
     </div>
   </div>
 </section>
