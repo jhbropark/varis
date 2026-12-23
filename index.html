@@ -308,6 +308,8 @@ header.site{position:sticky;top:0;z-index:60;background:rgba(21,23,28,.86);
 #finder .alt a{margin-left:auto;color:var(--accent);font-weight:700;font-size:13px}
 #finder .reset,#finder .back{display:block;margin:18px auto 0;background:none;border:0;color:var(--muted);
   font-family:inherit;font-size:13px;cursor:pointer}
+/* 위의 display:block 이 hidden 속성을 덮어써 첫 질문과 결과 화면에도 이전 버튼이 남는다. */
+#finder .back[hidden]{display:none}
 #finder .reset{text-decoration:underline;text-underline-offset:3px}
 #finder .reset:hover,#finder .back:hover{color:var(--ink2)}
 /* opacity 를 0 에서 시작하지 않는다. 화면이 그려지지 않는 동안(가려진 탭 등) 애니메이션이 첫 프레임에 멈추면
