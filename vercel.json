@@ -4,7 +4,8 @@
   "rewrites": [
     { "source": "/oneday", "destination": "/oneday.html" },
     { "source": "/partners", "destination": "/partners.html" },
-    { "source": "/youth-ai-graphics", "destination": "/youth-ai-graphics.html" }
+    { "source": "/youth-ai-graphics", "destination": "/youth-ai-graphics.html" },
+    { "source": "/youth-pkm-workshop-2027", "destination": "/youth-pkm-workshop-2027.html" }
   ],
   "redirects": [
     { "source": "/en/partners/:path*", "destination": "/partners", "permanent": false },

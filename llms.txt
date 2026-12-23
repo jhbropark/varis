@@ -9,6 +9,7 @@
 - [원데이 세미나](https://varis.kr/oneday): 첫 제작 장면을 경험하고 참석·완료·상담 동의를 분리해 확인합니다.
 - [파트너십](https://varis.kr/partners): 기관·커뮤니티 공동 운영 안내입니다.
 - [청소년 AI GRAPHICS Youth Lab](https://varis.kr/youth-ai-graphics): 중학생·고등학생이 자기 아이디어를 AI GRAPHICS 한 편으로 완성하는 4주 프로젝트 트랙. 현재 1기 관심 등록을 받습니다.
+- [청소년 PKM 프로젝트 워크숍](https://varis.kr/youth-pkm-workshop-2027): 관심사를 기록하고 질문으로 발전시킨 뒤 AI GRAPHICS 결과물과 제작 리포트로 완성하는 4주 워크숍. 1기 사전 관심 등록 단계입니다.
 
 ## 현재 안내 과정
 
