@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-FFGE099JDE"></script>
 <script>
-/* 점검 모드(?qa=1). 통계·광고 전환을 보내지 않고, 상담 접수는 qa 로 표시해 실제 상담과 분리한다. */
+/* 동의 이후에만 익명 이벤트를 전송하고, 모든 전환 이벤트를 공통 ID로 연결한다. */
 window.varisQa=/(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
 if(window.varisQa)window['ga-disable-G-FFGE099JDE']=true;
 window.dataLayer=window.dataLayer||[];
@@ -32,7 +32,12 @@ gtag('config','G-FFGE099JDE',{send_page_view:false,allow_google_signals:false,al
 if(!window.varisQa)gtag('config','AW-18499844443');
 window.varisAnalyticsAllowed=false;
 try{window.varisAnalyticsAllowed=!window.varisQa&&localStorage.getItem('varis_analytics_consent_v1')==='granted';}catch(e){}
-window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;try{var defaults={site_id:'varis',event_name:name,tracking_domain:location.hostname,page_path:location.pathname,page_location:location.href};if(name==='course_apply_click'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='intent_click';}if(name==='generate_lead'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='lead_accepted';}var payload=Object.assign(defaults,params||{});gtag('event',name,payload);if(name==='generate_lead'&&payload.conversion_stage==='lead_accepted'){gtag('event','conversion',{send_to:'AW-18499844443/0FlfCPm9hJwdENvytPVE',value:1.0,currency:'KRW',site_id:'varis',tracking_domain:location.hostname});}}catch(e){}};
+var VARIS_TRACKER_VERSION='varis-tracker-v2';
+var varisUuid=function(prefix){try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID();}catch(e){}return prefix+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);};
+var varisCleanPath=function(value){try{return new URL(value||location.href,location.origin).pathname||'/';}catch(e){return location.pathname||'/';}};
+var varisCampaign=function(){var out={},keys=['utm_source','utm_medium','utm_campaign','utm_content'];try{var p=new URL(location.href).searchParams;keys.forEach(function(k){var v=(p.get(k)||'').trim();if(v&&/^[a-zA-Z0-9_.-]{1,80}$/.test(v))out[k]=v;});}catch(e){}return out;};
+try{window.varisFlowId=sessionStorage.getItem('varis-flow-id-v2')||varisUuid('varis_flow_');sessionStorage.setItem('varis-flow-id-v2',window.varisFlowId);}catch(e){window.varisFlowId=varisUuid('varis_flow_');}
+window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;try{var defaults={site:'varis.kr',route:location.pathname,flow_id:window.varisFlowId,event_id:varisUuid('varis_evt_'),consent_analytics:'granted',tracker_version:VARIS_TRACKER_VERSION};var payload=Object.assign(defaults,varisCampaign(),params||{});if(payload.page_location)payload.page_location=varisCleanPath(payload.page_location);if(payload.link_url)payload.link_url=varisCleanPath(payload.link_url);delete payload.email;delete payload.name;delete payload.phone;delete payload.message;delete payload.referrer;gtag('event',name,payload);if(name==='generate_lead'&&!payload.is_qa){gtag('event','conversion',{send_to:'AW-18499844443/0FlfCPm9hJwdENvytPVE',value:1.0,currency:'KRW',site:'varis.kr',flow_id:payload.flow_id,event_id:payload.event_id,tracker_version:VARIS_TRACKER_VERSION});}}catch(e){}};
 </script>
 <script type="application/ld+json">
 {
@@ -1428,6 +1433,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         <input type="hidden" name="유입경로" id="f_source" />
         <input type="hidden" name="유입매체" id="f_medium" />
         <input type="hidden" name="캠페인" id="f_campaign" />
+        <input type="hidden" name="유입콘텐츠" id="f_content" />
         <input type="hidden" name="유입페이지" id="f_landing" />
         <input type="hidden" name="추천링크" id="f_referrer" />
         <div class="field"><label for="f-name">이름 <i>*</i></label>
@@ -1550,14 +1556,15 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       source:   p.get('utm_source')   || '',
       medium:   p.get('utm_medium')   || '',
       campaign: p.get('utm_campaign') || '',
-      landing:  location.pathname + location.search,
-      referrer: document.referrer || ''
+      content:  p.get('utm_content')  || '',
+      landing:  location.pathname,
+      referrer: ''
     };
     try{ sessionStorage.setItem(KEY, JSON.stringify(saved)); }catch(e){}
   }
   function set(id,v){ var el=document.getElementById(id); if(el) el.value=v; }
   set('f_source',saved.source); set('f_medium',saved.medium); set('f_campaign',saved.campaign);
-  set('f_landing',saved.landing); set('f_referrer',saved.referrer);
+  set('f_content',saved.content || ''); set('f_landing',saved.landing); set('f_referrer','');
 })();
 
 /* ── 30초 진단 ────────────────────────────────────────────────────── */
@@ -1792,8 +1799,15 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     var leadField=document.getElementById('f_lead_id'); if(leadField) leadField.value=leadId; window.__varisLeadId=leadId;
     var qs=new URLSearchParams(location.search), firstTouch={};
     try{ firstTouch=JSON.parse(sessionStorage.getItem('varis_first_touch')||'{}')||{}; }catch(_){ firstTouch={}; }
+    firstTouch.landing=location.pathname; firstTouch.referrer='';
+    var eventId=window.varisUuid?window.varisUuid('varis_evt_'):'varis_evt_'+Date.now().toString(36), flowId=window.varisFlowId||'', isQa=!!window.varisQa; window.__varisLeadEventId=eventId;
     var payload={
       request_id:leadId,
+      lead_id:leadId,
+      event_id:eventId,
+      flow_id:flowId,
+      tracker_version:'varis-tracker-v2',
+      is_qa:isQa,
       name:(document.getElementById('f-name')||{}).value||'',
       phone:(document.getElementById('f-phone')||{}).value||'',
       email:(document.getElementById('f-email')||{}).value||'',
@@ -1802,18 +1816,17 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       goal:(document.getElementById('f-goal')||{}).value||'',
       message:(document.getElementById('f-msg')||{}).value||'',
       consent:'yes',
-      qa:!!window.varisQa,
-      landing_url:location.href,
-      referrer:document.referrer||'',
+      qa:isQa,
+      landing_url:location.pathname,
+      referrer:'',
       utm_source:qs.get('utm_source')||'',
       utm_medium:qs.get('utm_medium')||'',
       utm_campaign:qs.get('utm_campaign')||'',
       utm_content:qs.get('utm_content')||'',
-      utm_term:qs.get('utm_term')||'',
       attribution:{
-        page_url:location.href,
-        referrer:document.referrer||'',
-        current:{source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||'',content:qs.get('utm_content')||'',term:qs.get('utm_term')||'',landing:location.pathname+location.search,referrer:document.referrer||''},
+        page_url:location.pathname,
+        referrer:'',
+        current:{source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||'',content:qs.get('utm_content')||'',landing:location.pathname,referrer:''},
         first_touch:firstTouch
       }
     };
@@ -1852,7 +1865,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   }).observe(finder,{subtree:true,childList:true});
   var msg=document.getElementById('formMsg');
   if(msg&&window.MutationObserver)new MutationObserver(function(){
-    if(!leadSent&&msg.classList.contains('ok')&&!window.__varisLeadQa){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined});}
+    if(!leadSent&&msg.classList.contains('ok')&&!window.__varisLeadQa){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined,event_id:window.__varisLeadEventId||undefined,flow_id:window.varisFlowId||undefined,is_qa:false,submission_status:'crm_synced'});}
   }).observe(msg,{subtree:true,childList:true,attributes:true});
 })();
 </script>
@@ -1860,7 +1873,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
 <script>
 (function(){
   var KEY='varis_analytics_consent_v1', banner=document.getElementById('varisConsent');
-  function pageView(){if(!window.varisAnalyticsAllowed)return;try{gtag('event','page_view',{site_id:'varis',event_name:'page_view',page_location:location.href,page_path:location.pathname,page_title:document.title,tracking_domain:location.hostname});}catch(e){}}
+  function pageView(){if(!window.varisAnalyticsAllowed)return;try{window.varisTrack('page_view',{page_path:location.pathname,page_title:document.title});}catch(e){}}
   function apply(choice){var granted=choice==='granted'&&!window.varisQa; try{localStorage.setItem(KEY,choice);}catch(e){} window.varisAnalyticsAllowed=granted; gtag('consent','update',{analytics_storage:granted?'granted':'denied'}); if(granted)pageView(); if(banner)banner.hidden=true;}
   var saved=null; try{saved=localStorage.getItem(KEY);}catch(e){}
   if(saved==='granted'||saved==='denied')apply(saved); else if(banner)banner.hidden=false;
@@ -1884,7 +1897,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       try{
         if(!window.sessionStorage.getItem(key)){
           window.sessionStorage.setItem(key,'1');
-          window.gtag('event','tracking_health_ping',{site_id:'varis',event_name:'tracking_health_ping',tracking_domain:location.hostname,page_path:location.pathname,consent_state:'granted',tracking_ready:'ga4_loaded'});
+          window.varisTrack('tracking_health_ping',{consent_state:'granted',tracking_ready:'ga4_loaded'});
         }
       }catch(e){}
       window.clearInterval(timer);
