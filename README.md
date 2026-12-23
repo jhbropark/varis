@@ -23,6 +23,7 @@ Vercel → 프로젝트 → Settings → Environment Variables 에 등록:
 | `CRM_API_URL` | 공식 CRM 서버 URL. 기본값 `https://sign.varis.kr` |
 | `CRM_INTAKE_KEY` | 공식 CRM `/api/crm/intake` 서버 간 Bearer 키. 브라우저에 노출하지 않음 |
 | `FORMSPREE_ID` | Formspree 보관용 폼 ID. 기본값 `mvznljpl` |
+| `RATE_DB` | Cloudflare D1 바인딩(Pages → Settings → Bindings). 접수 횟수 제한을 지역·isolate 와 무관하게 센다. 테이블은 첫 접수 때 만들어진다. 없거나 장애가 나면 isolate 메모리로만 세고 접수는 계속 받는다 |
 
 둘 중 하나라도 없으면 `/api/kakaopay-ready` 가 `503 {"reason":"not_configured"}` 를
 반환하고 결제 버튼이 "카드결제는 준비 중입니다" 를 노출합니다. 조용히 실패하지 않습니다.
@@ -36,6 +37,12 @@ curl -s -X POST https://varis.kr/api/kakaopay-ready \
 ```
 
 `{"ok":true,...}` 면 정상, `{"ok":false,"reason":"not_configured"}` 면 키 미등록입니다.
+
+## 테스트
+
+```bash
+node --test tests/     # Node 22.13 이상. 접수 API, 요청 제한, QA 분리
+```
 
 ## 배포
 

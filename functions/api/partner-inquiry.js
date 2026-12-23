@@ -1,5 +1,5 @@
 // Cloudflare Pages Function for VARIS partnership inquiries.
-const RATE = new Map();
+import { limitRequests, limitSubmissions } from '../_shared/rate-limit.js';
 
 function json(body, status = 200, origin = '') {
   const headers = new Headers({
@@ -19,15 +19,6 @@ function safe(value, max) {
   if (value == null) return '';
   const text = String(value).trim();
   return text.length > max ? text.slice(0, max) : text;
-}
-
-function allowed(ip) {
-  const now = Date.now();
-  const recent = (RATE.get(ip) || []).filter((time) => now - time < 60000);
-  recent.push(now);
-  RATE.set(ip, recent);
-  if (RATE.size > 500) RATE.clear();
-  return recent.length <= 8;
 }
 
 async function sendFormspree(payload, env) {
@@ -53,7 +44,8 @@ export async function onRequest(context) {
   if (request.method !== 'POST') {
     return json({ ok: false, reason: 'method_not_allowed' }, 405, origin);
   }
-  if (!allowed(ip)) return json({ ok: false, reason: 'rate_limited' }, 429, origin);
+  const requests = limitRequests('partner-inquiry', ip, 60);
+  if (!requests.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: requests.retryAfter }, 429, origin);
 
   let body;
   try {
@@ -95,6 +87,9 @@ export async function onRequest(context) {
   if (body.consent !== 'yes') {
     return json({ ok: false, reason: 'consent_required' }, 400, origin);
   }
+
+  const limit = await limitSubmissions(env, 'partner-inquiry', ip, 10);
+  if (!limit.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: limit.retryAfter }, 429, origin);
 
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const source = 'partners:' + market + ':' + (ref || utm_source || 'direct');

@@ -26,19 +26,21 @@
   var SESSION_KEY = 'varis_src'; // script.js 의 first-touch 구조(source/medium/campaign/landing/referrer)와 동일 키·스키마
   // 과정 선택지는 data/courses.js 를 단일 소스로 읽는다. 카탈로그 가격·과정명이
   // 바뀌어도 채팅 선택지와 추천 카드가 같은 데이터를 사용하도록 한다.
+  // 서버는 과정명으로 과정을 식별한다(functions/api/chat/lead.js). key 와 label 을 다르게 두면 접수가 거절된다.
+  var UNDECIDED = '아직 모르겠어요';
   var COURSE_CHOICES_FALLBACK = [
-    { key: 'none', label: '아직 모르겠어요' },
-    { key: 'vod', label: 'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)' },
-    { key: 'ai', label: 'VARIS AI — AI 영상 도구 29개' },
-    { key: 'pro', label: '전문가 과정 — 6개월 이머시브 AI Graphics · 테크' },
-    { key: 'elite', label: 'Elite Small Group — 6개월 소수정예 그룹' },
-    { key: 'premium', label: 'Premium 1:1 — 6개월 밀착 멘토링' },
-    { key: 'coaching', label: '온라인 코칭 — 단회 · 4회 · 월간' },
-    { key: 'undecided', label: '아직 고민 중 — 상담 후 결정' }
-  ];
+    UNDECIDED,
+    'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)',
+    'VARIS AI — AI 영상 도구 29개',
+    '전문가 과정 — 6개월 이머시브 AI Graphics · 테크',
+    'Elite Small Group — 6개월 소수정예 그룹',
+    'Premium 1:1 — 6개월 밀착 멘토링',
+    '온라인 코칭 — 단회 · 4회 · 월간',
+    '아직 고민 중 — 상담 후 결정'
+  ].map(function (label) { return { key: label, label: label }; });
   function catalogChoices() {
     var select = document.getElementById('f-course');
-    var choices = [{ key: 'none', label: '아직 모르겠어요' }];
+    var choices = [{ key: UNDECIDED, label: UNDECIDED }];
     if (select) Array.prototype.forEach.call(select.options, function (option) {
       var label = (option.textContent || '').trim();
       if (label && option.value !== '' && label !== '선택해 주세요') choices.push({ key: label, label: label });
@@ -91,10 +93,12 @@
   var input = $('vchatInput');
   var sendBtn = $('vchatSend');
 
-  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, pollTimer: null };
+  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
+  var QA = /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
 
-  // ---------- gtag (기존 사이트 방식: typeof gtag === 'function' 가드) ----------
+  // ---------- gtag (사이트와 같은 기준: 분석 동의를 했고 점검 모드가 아닐 때만 보낸다) ----------
   function track(name, params) {
+    if (QA || !window.varisAnalyticsAllowed) return;
     try {
       if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
     } catch (_) { /* 추적 실패가 채팅을 막으면 안 된다 */ }
@@ -464,7 +468,7 @@
     var payload = {
       request_id: state.lead.request_id,
       chat_session_id: state.sessionId,
-      qa: /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search),
+      qa: QA,
       name: state.lead.name,
       contact: state.lead.contact,
       course: state.lead.course,
@@ -565,26 +569,42 @@
     return fetchWithTimeout(CONFIG.sessionEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ session_id: state.sessionId, lead_id: leadId, consent: { agreed: true, scope: 'consultation', version: '2026-12-chat-v1', at: new Date().toISOString() }, messages: messages }) }, 12000).then(function (res) { if (!res.ok) throw new Error('sync_failed'); return res.json(); });
   }
   function showNewAgentReplies() {
-    if (!state.persistReady) return;
-    fetchWithTimeout(CONFIG.sessionEndpoint + '?session_id=' + encodeURIComponent(state.sessionId), { cache: 'no-store' }, 8000).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
+    return fetchWithTimeout(CONFIG.sessionEndpoint + '?session_id=' + encodeURIComponent(state.sessionId), { cache: 'no-store' }, 8000).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
       if (!data || !Array.isArray(data.messages)) return;
       data.messages.forEach(function (message) {
         if (state.lastServerIds[message.id]) return;
         state.lastServerIds[message.id] = true;
-        if (message.role === 'agent') bot('상담원: ' + message.content);
+        if (message.role === 'agent') { state.pollActiveAt = Date.now(); bot('상담원: ' + message.content); }
       });
     }).catch(function () { /* 다음 폴링에서 재시도 */ });
   }
+  // 상담원 회신 확인 간격. 대화가 오가는 동안은 자주, 조용해질수록 드물게 확인한다.
+  // [마지막 대화 이후 경과 시간(ms), 확인 간격(ms)]
+  var POLL_STEPS = [[60000, 2500], [300000, 5000], [1800000, 15000], [Infinity, 60000]];
+  function pollDelay() {
+    var idle = Date.now() - state.pollActiveAt;
+    return POLL_STEPS.filter(function (s) { return idle < s[0]; })[0][1];
+  }
+  function pollNow() {
+    window.clearTimeout(state.pollTimer);
+    // 가려진 탭에서는 멈추고, 다시 보일 때 visibilitychange 가 이어서 확인한다.
+    if (!state.polling || document.hidden) return;
+    var run = ++state.pollRun; // 확인이 겹치면 마지막 것만 다음 확인을 예약한다.
+    showNewAgentReplies().then(function () {
+      if (state.polling && run === state.pollRun) state.pollTimer = window.setTimeout(pollNow, pollDelay());
+    });
+  }
   function startAgentPolling() {
-    if (state.pollTimer) return;
-    showNewAgentReplies();
-    state.pollTimer = window.setInterval(showNewAgentReplies, 2500);
+    if (!state.persistReady) return;
+    state.pollActiveAt = Date.now();
+    state.polling = true;
+    pollNow();
   }
   function stopAgentPolling() {
-    if (!state.pollTimer) return;
-    window.clearInterval(state.pollTimer);
-    state.pollTimer = null;
+    state.polling = false;
+    window.clearTimeout(state.pollTimer);
   }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pollNow(); });
   function askRemote(text, persistOverride) {
     var messageId = 'visitor:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7);
     var shouldPersist = typeof persistOverride === 'boolean' ? persistOverride : state.persistReady;

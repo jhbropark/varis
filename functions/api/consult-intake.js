@@ -1,8 +1,12 @@
 // Cloudflare Pages Function: CRM-first public VARIS consultation gateway.
 // CRM credentials stay server-side. A CRM failure is never reported as success.
-const RATE = new Map();
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 5;
+import { limitRequests, limitSubmissions } from '../_shared/rate-limit.js';
+import { isQaSubmission } from '../_shared/qa.js';
+
+// 입력 오류로 다시 보내는 것까지 막지 않도록 전체 요청과 실제 접수를 따로 센다.
+// 접수 한도는 설명회처럼 한 공유기에서 여러 명이 신청하는 경우를 고려한 값이다.
+const REQUEST_MAX = 60;
+const SUBMIT_MAX = 20;
 
 function json(body, status = 200, origin = '') {
   const headers = new Headers({
@@ -23,17 +27,6 @@ function safe(value, max) {
   if (value == null) return '';
   const text = String(value).trim();
   return text.length > max ? text.slice(0, max) : text;
-}
-
-function allowed(ip) {
-  const now = Date.now();
-  const recent = (RATE.get(ip) || []).filter((time) => now - time < RATE_WINDOW_MS);
-  recent.push(now);
-  RATE.set(ip, recent);
-  if (RATE.size > 1000) {
-    for (const [key, times] of RATE) if (!times.some((time) => now - time < RATE_WINDOW_MS)) RATE.delete(key);
-  }
-  return recent.length <= RATE_MAX;
 }
 
 function courseId(label) {
@@ -94,7 +87,8 @@ export async function onRequest(context) {
 
   if (request.method === 'OPTIONS') return json({}, 204, origin);
   if (request.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405, origin);
-  if (!allowed(ip)) return json({ ok: false, reason: 'rate_limited' }, 429, origin);
+  const requests = limitRequests('consult-intake', ip, REQUEST_MAX);
+  if (!requests.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: requests.retryAfter }, 429, origin);
 
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, reason: 'invalid_json' }, 400, origin); }
@@ -141,6 +135,10 @@ export async function onRequest(context) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, reason: 'invalid_email' }, 400, origin);
   if (body.consent !== 'yes' && body.consent !== true) return json({ ok: false, reason: 'consent_required' }, 400, origin);
 
+  const limit = await limitSubmissions(env, 'consult-intake', ip, SUBMIT_MAX);
+  if (!limit.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: limit.retryAfter }, 429, origin);
+
+  const qa = isQaSubmission({ flag: body.qa, name, email, phone });
   const crmAttribution = {
     utm_source: attribution.current.source || '',
     utm_medium: attribution.current.medium || '',
@@ -176,7 +174,7 @@ export async function onRequest(context) {
       policy_url: 'https://varis.kr/privacy',
     },
     attribution: crmAttribution,
-    qa: body.qa === true || body.qa === 'true' || body.qa === 1 || body.qa === '1',
+    qa,
   };
 
   const crm = await sendCrm(crmPayload, env);
@@ -199,10 +197,11 @@ export async function onRequest(context) {
     first_touch_medium: attribution.first_touch.medium,
     first_touch_campaign: attribution.first_touch.campaign,
   };
-  const formspreeArchived = await sendFormspree(formspreePayload, env);
+  // 점검 접수는 보관함에 사본을 남기지 않는다. 실제 상담과 섞여 접수 건수를 흐린다.
+  const formspreeArchived = qa ? false : await sendFormspree(formspreePayload, env);
 
   if (!crm.ok) {
-    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', formspree_archived: formspreeArchived }, 503, origin);
+    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', qa, formspree_archived: formspreeArchived }, 503, origin);
   }
-  return json({ ok: true, id: crm.data.lead_id || requestId, crm_synced: true, formspree_archived: formspreeArchived, duplicate: !!crm.data.duplicate }, 200, origin);
+  return json({ ok: true, id: crm.data.lead_id || requestId, crm_synced: true, qa, formspree_archived: formspreeArchived, duplicate: !!crm.data.duplicate }, 200, origin);
 }
