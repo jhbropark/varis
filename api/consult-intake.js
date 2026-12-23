@@ -25,6 +25,10 @@ function safe(value, max) {
   return text.length > max ? text.slice(0, max) : text;
 }
 
+function pathOnly(value) {
+  try { return new URL(String(value || ''), 'https://varis.kr').pathname || '/'; } catch { return '/'; }
+}
+
 function parseBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   return JSON.parse(req.body || '{}');
@@ -99,6 +103,10 @@ export default async function handler(req, res) {
   if (body.website || body.url || body.honeypot) return json(res, 200, { ok: true, id: 'honeypot' });
 
   const requestId = safe(body.request_id || body.lead_id, 128) || 'varis-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const eventId = safe(body.event_id, 128);
+  const flowId = safe(body.flow_id, 128);
+  const trackerVersion = safe(body.tracker_version, 80) || 'varis-tracker-v2';
+  const isQa = body.is_qa === true || body.is_qa === 'true' || body.qa === true || body.qa === 'true';
   const name = safe(body.name, 100);
   const phone = safe(body.phone, 30);
   const email = safe(body.email, 254).toLowerCase();
@@ -106,14 +114,13 @@ export default async function handler(req, res) {
   const level = safe(body.level, 100);
   const goal = safe(body.goal, 300);
   const message = safe(body.message, 500);
-  const landingUrl = safe(body.landing_url, 500);
-  const referrer = safe(body.referrer, 500);
+  const landingUrl = pathOnly(body.landing_url);
+  const referrer = '';
   const utm = {
     utm_source: safe(body.utm_source, 100) || undefined,
     utm_medium: safe(body.utm_medium, 100) || undefined,
     utm_campaign: safe(body.utm_campaign, 100) || undefined,
     utm_content: safe(body.utm_content, 100) || undefined,
-    utm_term: safe(body.utm_term, 100) || undefined,
   };
 
   if (!name || !phone || !course) return json(res, 400, { ok: false, reason: 'missing_required' });
@@ -144,15 +151,19 @@ export default async function handler(req, res) {
       at: new Date().toISOString(),
       policy_url: 'https://varis.kr/privacy',
     },
-    attribution: utm,
-    qa: false,
-    test_delivery: false,
+    attribution: { ...utm, event_id: eventId || '', flow_id: flowId || '', tracker_version: trackerVersion, landing_page: landingUrl },
+    qa: isQa,
+    test_delivery: isQa,
   };
 
   const crm = await sendCrm(crmPayload);
   const formspreePayload = {
     _subject: '[VARIS 홈페이지] 새 상담 신청',
     lead_id: requestId,
+    event_id: eventId,
+    flow_id: flowId,
+    tracker_version: trackerVersion,
+    is_qa: isQa ? 'true' : 'false',
     이름: name,
     연락처: phone,
     이메일: email,
@@ -171,12 +182,18 @@ export default async function handler(req, res) {
     return json(res, 503, {
       ok: false,
       reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured',
+      lead_id: requestId,
+      event_id: eventId,
+      is_qa: isQa,
       formspree_archived: formspreeArchived,
     });
   }
   return json(res, 200, {
     ok: true,
     id: crm.data.lead_id || requestId,
+    lead_id: crm.data.lead_id || requestId,
+    event_id: eventId,
+    is_qa: isQa,
     crm_synced: true,
     formspree_archived: formspreeArchived,
     duplicate: !!crm.data.duplicate,

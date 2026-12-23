@@ -29,6 +29,10 @@ function safe(value, max) {
   return text.length > max ? text.slice(0, max) : text;
 }
 
+function pathOnly(value) {
+  try { return new URL(String(value || ''), 'https://varis.kr').pathname || '/'; } catch { return '/'; }
+}
+
 function courseId(label) {
   const map = {
     'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)': 'varis-vod',
@@ -95,6 +99,9 @@ export async function onRequest(context) {
   if (body.website || body.url || body.honeypot) return json({ ok: true, id: 'honeypot' }, 200, origin);
 
   const requestId = safe(body.request_id || body.lead_id, 128) || 'varis-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const eventId = safe(body.event_id, 128);
+  const flowId = safe(body.flow_id, 128);
+  const trackerVersion = safe(body.tracker_version, 80) || 'varis-tracker-v2';
   const name = safe(body.name, 100);
   const phone = safe(body.phone, 30);
   const email = safe(body.email, 254).toLowerCase();
@@ -102,14 +109,13 @@ export async function onRequest(context) {
   const level = safe(body.level, 100);
   const goal = safe(body.goal, 300);
   const message = safe(body.message, 500);
-  const landingUrl = safe(body.landing_url, 500);
-  const referrer = safe(body.referrer, 500);
+  const landingUrl = pathOnly(body.landing_url);
+  const referrer = '';
   const utm = {
     utm_source: safe(body.utm_source, 100) || undefined,
     utm_medium: safe(body.utm_medium, 100) || undefined,
     utm_campaign: safe(body.utm_campaign, 100) || undefined,
     utm_content: safe(body.utm_content, 100) || undefined,
-    utm_term: safe(body.utm_term, 100) || undefined,
   };
   const first = body.attribution && typeof body.attribution.first_touch === 'object' ? body.attribution.first_touch : {};
   const attribution = {
@@ -120,13 +126,12 @@ export async function onRequest(context) {
       medium: safe(body.attribution && body.attribution.current && body.attribution.current.medium, 100) || safe(body.utm_medium, 100),
       campaign: safe(body.attribution && body.attribution.current && body.attribution.current.campaign, 150) || safe(body.utm_campaign, 150),
       content: safe(body.attribution && body.attribution.current && body.attribution.current.content, 150) || safe(body.utm_content, 150),
-      term: safe(body.attribution && body.attribution.current && body.attribution.current.term, 150) || safe(body.utm_term, 150),
-      landing: safe(body.attribution && body.attribution.current && body.attribution.current.landing, 300) || landingUrl,
-      referrer: safe(body.attribution && body.attribution.current && body.attribution.current.referrer, 300) || referrer,
+      landing: pathOnly(body.attribution && body.attribution.current && body.attribution.current.landing) || landingUrl,
+      referrer: '',
     },
     first_touch: {
       source: safe(first.source, 100), medium: safe(first.medium, 100), campaign: safe(first.campaign, 150),
-      content: safe(first.content, 150), term: safe(first.term, 150), landing: safe(first.landing, 300), referrer: safe(first.referrer, 300),
+      content: safe(first.content, 150), landing: pathOnly(first.landing), referrer: '',
     },
   };
 
@@ -144,12 +149,14 @@ export async function onRequest(context) {
     utm_medium: attribution.current.medium || '',
     utm_campaign: attribution.current.campaign || '',
     utm_content: attribution.current.content || '',
-    utm_term: attribution.current.term || '',
+    event_id: eventId || '',
+    flow_id: flowId || '',
+    tracker_version: trackerVersion,
+    landing_page: landingUrl,
     first_touch_source: attribution.first_touch.source || '',
     first_touch_medium: attribution.first_touch.medium || '',
     first_touch_campaign: attribution.first_touch.campaign || '',
     first_touch_content: attribution.first_touch.content || '',
-    first_touch_term: attribution.first_touch.term || '',
   };
   const crmPayload = {
     request_id: requestId,
@@ -181,6 +188,10 @@ export async function onRequest(context) {
   const formspreePayload = {
     _subject: '[VARIS 홈페이지] 새 상담 신청',
     lead_id: requestId,
+    event_id: eventId,
+    flow_id: flowId,
+    tracker_version: trackerVersion,
+    is_qa: qa ? 'true' : 'false',
     이름: name,
     연락처: phone,
     이메일: email,
@@ -196,12 +207,13 @@ export async function onRequest(context) {
     first_touch_source: attribution.first_touch.source,
     first_touch_medium: attribution.first_touch.medium,
     first_touch_campaign: attribution.first_touch.campaign,
+    first_touch_content: attribution.first_touch.content,
   };
   // 점검 접수는 보관함에 사본을 남기지 않는다. 실제 상담과 섞여 접수 건수를 흐린다.
   const formspreeArchived = qa ? false : await sendFormspree(formspreePayload, env);
 
   if (!crm.ok) {
-    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', qa, formspree_archived: formspreeArchived }, 503, origin);
+    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', lead_id: requestId, event_id: eventId, is_qa: qa, qa, formspree_archived: formspreeArchived }, 503, origin);
   }
-  return json({ ok: true, id: crm.data.lead_id || requestId, crm_synced: true, qa, formspree_archived: formspreeArchived, duplicate: !!crm.data.duplicate }, 200, origin);
+  return json({ ok: true, id: crm.data.lead_id || requestId, lead_id: crm.data.lead_id || requestId, event_id: eventId, is_qa: qa, crm_synced: true, qa, formspree_archived: formspreeArchived, duplicate: !!crm.data.duplicate }, 200, origin);
 }
