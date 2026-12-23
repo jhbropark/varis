@@ -21,14 +21,17 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-FFGE099JDE"></script>
 <script>
+/* 점검 모드(?qa=1). 통계·광고 전환을 보내지 않고, 상담 접수는 qa 로 표시해 실제 상담과 분리한다. */
+window.varisQa=/(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
+if(window.varisQa)window['ga-disable-G-FFGE099JDE']=true;
 window.dataLayer=window.dataLayer||[];
 function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());
 gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
 gtag('config','G-FFGE099JDE',{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
-gtag('config','AW-18499844443');
+if(!window.varisQa)gtag('config','AW-18499844443');
 window.varisAnalyticsAllowed=false;
-try{window.varisAnalyticsAllowed=localStorage.getItem('varis_analytics_consent_v1')==='granted';}catch(e){}
+try{window.varisAnalyticsAllowed=!window.varisQa&&localStorage.getItem('varis_analytics_consent_v1')==='granted';}catch(e){}
 window.varisTrack=function(name,params){if(!window.varisAnalyticsAllowed)return;try{var defaults={site_id:'varis',event_name:name,tracking_domain:location.hostname,page_path:location.pathname,page_location:location.href};if(name==='course_apply_click'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='intent_click';}if(name==='generate_lead'){defaults.lead_source='varis.kr';defaults.lead_type='course_application';defaults.conversion_stage='lead_accepted';}var payload=Object.assign(defaults,params||{});gtag('event',name,payload);if(name==='generate_lead'&&payload.conversion_stage==='lead_accepted'){gtag('event','conversion',{send_to:'AW-18499844443/0FlfCPm9hJwdENvytPVE',value:1.0,currency:'KRW',site_id:'varis',tracking_domain:location.hostname});}}catch(e){}};
 </script>
 <script type="application/ld+json">
@@ -305,10 +308,15 @@ header.site{position:sticky;top:0;z-index:60;background:rgba(21,23,28,.86);
 #finder .alt a{margin-left:auto;color:var(--accent);font-weight:700;font-size:13px}
 #finder .reset,#finder .back{display:block;margin:18px auto 0;background:none;border:0;color:var(--muted);
   font-family:inherit;font-size:13px;cursor:pointer}
+/* 위의 display:block 이 hidden 속성을 덮어써 첫 질문과 결과 화면에도 이전 버튼이 남는다. */
+#finder .back[hidden]{display:none}
 #finder .reset{text-decoration:underline;text-underline-offset:3px}
 #finder .reset:hover,#finder .back:hover{color:var(--ink2)}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-#finder .step,#finder .result{animation:fade .3s ease}
+/* opacity 를 0 에서 시작하지 않는다. 화면이 그려지지 않는 동안(가려진 탭 등) 애니메이션이 첫 프레임에 멈추면
+   다음 질문과 추천 결과가 통째로 보이지 않고 이전 버튼만 남는다. */
+@keyframes finderIn{from{transform:translateY(8px)}to{transform:none}}
+#finder .step,#finder .result{animation:finderIn .3s ease}
+#finder .step:focus,#finder .result:focus{outline:none}
 
 /* course detail */
 .course{border-top:1px solid var(--line-soft);padding:clamp(38px,6vw,58px) 0}
@@ -670,7 +678,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       <div class="prog" aria-hidden="true">
         <span class="bar"></span><span class="bar"></span><span class="bar"></span>
       </div>
-      <div class="stage" aria-live="polite"></div>
+      <div class="stage"></div>
       <button class="back" type="button" hidden>← 이전</button>
     </div>
   </div>
@@ -1505,17 +1513,25 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
+  /* 고른 버튼은 다음 질문으로 바뀌며 사라진다. 초점을 새 질문(또는 결과)으로 옮겨 키보드와
+     스크린리더 사용자가 페이지 맨 위로 돌아가지 않게 하고, 윗부분이 가려졌으면 보이게 올린다. */
+  function focusStage(){
+    var panel=stage.firstElementChild; if(!panel) return;
+    panel.focus({preventScroll:true});
+    if(panel.getBoundingClientRect().top < 72) root.querySelector('.prog').scrollIntoView({block:'start'});
+  }
+
   function setProgress(step){
     var done = step >= QUESTIONS.length;
     bars.forEach(function(b,i){ b.classList.toggle('on', done || i <= step); });
   }
 
-  function renderQuestion(step){
+  function renderQuestion(step, moveFocus){
     var q=QUESTIONS[step];
     setProgress(step);
     backBtn.hidden = (step===0);
-    var html='<div class="step"><span class="ql">'+esc(q.lab)+'</span>'
-      + '<h3 class="qt">'+esc(q.title)+'</h3><div class="opts">';
+    var html='<div class="step" role="group" tabindex="-1" aria-labelledby="finder-ql finder-qt"><span class="ql" id="finder-ql">'+esc(q.lab)+'</span>'
+      + '<h3 class="qt" id="finder-qt">'+esc(q.title)+'</h3><div class="opts">';
     q.opts.forEach(function(o,i){
       html+='<button class="opt" type="button" data-i="'+i+'">'
         + '<span class="e" aria-hidden="true">'+o.e+'</span>'
@@ -1530,9 +1546,10 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
           if(window.varisTrack) window.varisTrack('course_finder_start');
         }
         answers[step]=q.opts[+btn.dataset.i].w;
-        if(step+1 < QUESTIONS.length) renderQuestion(step+1); else renderResult();
+        if(step+1 < QUESTIONS.length) renderQuestion(step+1, true); else renderResult();
       });
     });
+    if(moveFocus) focusStage();
   }
 
   function rank(){
@@ -1556,11 +1573,11 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     setProgress(QUESTIONS.length);
     backBtn.hidden=true;
     var order=rank(), top=COURSES[order[0]], alt=COURSES[order[1]];
-    stage.innerHTML='<div class="result">'
-      + '<div class="rlead">✦ 추천 과정</div>'
+    stage.innerHTML='<div class="result" role="group" tabindex="-1" aria-labelledby="finder-rl finder-rn">'
+      + '<div class="rlead" id="finder-rl">✦ 추천 과정</div>'
       + '<div class="rcard">'
         + '<div class="rtier">'+esc(top.tier)+'</div>'
-        + '<div class="rname">'+esc(top.name)+'</div>'
+        + '<div class="rname" id="finder-rn">'+esc(top.name)+'</div>'
         + '<p class="rwhy">'+esc(top.why)+'</p>'
         + '<div class="rmeta">'+top.meta.map(function(m){return '<span>'+esc(m)+'</span>';}).join('')+'</div>'
         + '<div class="r-actions"><a class="btn btn-accent" href="'+top.href+'">'+esc(top.label)+' <span aria-hidden="true">↓</span></a>'
@@ -1573,13 +1590,14 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       + '</div>';
     var consult=stage.querySelector('.finder-consult');
     if(consult) consult.addEventListener('click', function(){ selectApplyCourse(consult.dataset.courseId); });
-    stage.querySelector('.reset').addEventListener('click', function(){ answers=[]; renderQuestion(0); });
+    stage.querySelector('.reset').addEventListener('click', function(){ answers=[]; renderQuestion(0, true); });
+    focusStage();
   }
 
   backBtn.addEventListener('click', function(){
     var back=Math.max(0, answers.length-1);
     answers=answers.slice(0,back);
-    renderQuestion(back);
+    renderQuestion(back, true);
   });
 
   renderQuestion(0);
@@ -1643,6 +1661,18 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
 (function(){
   var form=document.getElementById('applyForm'), msg=document.getElementById('formMsg');
   if(!form) return;
+  var ERRORS={
+    rate_limited:'짧은 시간에 여러 번 접수되었습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.',
+    invalid_phone:'연락처 형식을 확인해 주세요. (예: 010-1234-5678)',
+    invalid_email:'이메일 형식을 확인해 주세요.',
+    missing_required:'이름, 연락처, 관심 과정을 모두 입력해 주세요.',
+    crm_unavailable:'접수 확인 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.'
+  };
+  if(window.varisQa){
+    var qaNote=document.createElement('p'); qaNote.className='form-note'; qaNote.id='qaNote';
+    qaNote.textContent='점검 모드입니다. 이 접수는 QA로 저장되며 상담 집계와 메일 발송에서 빠집니다.';
+    form.insertBefore(qaNote, form.querySelector('.field'));
+  }
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var btn=form.querySelector('button[type=submit]'), orig=btn.textContent, leadId='varis-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
@@ -1659,6 +1689,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       goal:(document.getElementById('f-goal')||{}).value||'',
       message:(document.getElementById('f-msg')||{}).value||'',
       consent:'yes',
+      qa:!!window.varisQa,
       landing_url:location.href,
       referrer:document.referrer||'',
       utm_source:qs.get('utm_source')||'',
@@ -1676,13 +1707,14 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     btn.disabled=true; btn.textContent='전송 중…'; msg.textContent=''; msg.className='fmsg';
     fetch(form.action,{method:'POST',body:JSON.stringify(payload),headers:{'Accept':'application/json','Content-Type':'application/json'}})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok){var err=new Error(data.reason||'fail');err.data=data;throw err;}return data;});})
-      .then(function(){
+      .then(function(data){
         form.reset();
-        msg.textContent='✓ 상담 신청이 접수되었습니다. 빠르게 연락드릴게요.';
+        window.__varisLeadQa=!!(data&&data.qa);
+        msg.textContent=window.__varisLeadQa?'✓ 점검 접수가 저장되었습니다. 상담 집계에는 들어가지 않습니다.':'✓ 상담 신청이 접수되었습니다. 빠르게 연락드릴게요.';
         msg.className='fmsg ok';
       })
       .catch(function(err){
-        msg.textContent=err&&err.message==='crm_unavailable'?'접수 확인 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.':'전송에 실패했습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.';
+        msg.textContent=(err&&ERRORS[err.message])||'전송에 실패했습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.';
         msg.className='fmsg err';
       })
       .finally(function(){ btn.disabled=false; btn.textContent=orig; });
@@ -1707,7 +1739,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   }).observe(finder,{subtree:true,childList:true});
   var msg=document.getElementById('formMsg');
   if(msg&&window.MutationObserver)new MutationObserver(function(){
-    if(!leadSent&&msg.classList.contains('ok')){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined});}
+    if(!leadSent&&msg.classList.contains('ok')&&!window.__varisLeadQa){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined});}
   }).observe(msg,{subtree:true,childList:true,attributes:true});
 })();
 </script>
@@ -1716,7 +1748,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
 (function(){
   var KEY='varis_analytics_consent_v1', banner=document.getElementById('varisConsent');
   function pageView(){if(!window.varisAnalyticsAllowed)return;try{gtag('event','page_view',{site_id:'varis',event_name:'page_view',page_location:location.href,page_path:location.pathname,page_title:document.title,tracking_domain:location.hostname});}catch(e){}}
-  function apply(choice){var granted=choice==='granted'; try{localStorage.setItem(KEY,choice);}catch(e){} window.varisAnalyticsAllowed=granted; gtag('consent','update',{analytics_storage:granted?'granted':'denied'}); if(granted)pageView(); if(banner)banner.hidden=true;}
+  function apply(choice){var granted=choice==='granted'&&!window.varisQa; try{localStorage.setItem(KEY,choice);}catch(e){} window.varisAnalyticsAllowed=granted; gtag('consent','update',{analytics_storage:granted?'granted':'denied'}); if(granted)pageView(); if(banner)banner.hidden=true;}
   var saved=null; try{saved=localStorage.getItem(KEY);}catch(e){}
   if(saved==='granted'||saved==='denied')apply(saved); else if(banner)banner.hidden=false;
   if(banner)banner.addEventListener('click',function(e){var b=e.target.closest('[data-varis-consent]'); if(b)apply(b.getAttribute('data-varis-consent')==='grant'?'granted':'denied');});
@@ -1762,6 +1794,6 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     <p class="vchat-foot">상담 신청 시 개인정보 수집·이용 동의가 필요합니다. <a href="/privacy/">개인정보처리방침</a></p>
   </section>
 </div>
-<script src="/chat-widget.js?v=f8717fc" defer></script>
+<script src="/chat-widget.js?v=20261223" defer></script>
 </body>
 </html>

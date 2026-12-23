@@ -1,3 +1,13 @@
 /consult /#apply 301
 /consult/ /#apply 301
 https://www.varis.kr/* https://varis.kr/:splat 301
+
+# 저장소 운영 문서와 테스트는 사이트에서 제공하지 않는다.
+/tests/* / 302
+/README.md / 302
+/LEAD_ROUTING.md / 302
+/STRUCTURE.md / 302
+/VOD_STATUS.md / 302
+/KAKAOPAY_REVIEW.md / 302
+/SAMPLE_PRODUCTION_PLAN.md / 302
+/SAMPLE_EDIT_SPEC.md / 302
