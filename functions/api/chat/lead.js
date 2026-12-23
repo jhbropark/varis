@@ -10,6 +10,8 @@ const SUBMIT_MAX = 20;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^0\d{8,10}$/;
 const SENSITIVE_RE = /비밀번호|패스워드|password|주민등록|주민번호|카드\s?번호|계좌\s?번호|\bcvc\b/i;
+const CHAT_VERSION = '2026-12-chat-v2';
+const CONSULTATION_STAGE = 'consultation_requested';
 
 function json(body, status = 200, origin = '') {
   const headers = new Headers({
@@ -99,6 +101,7 @@ export async function onRequest(context) {
 
   const requestId = safe(body.request_id || body.lead_id, 128) || 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   const chatSessionId = safe(body.chat_session_id || body.session_id, 120);
+  const chatVersion = safe(body.chat_version, 40) || CHAT_VERSION;
   const name = safe(body.name, 30);
   const contactRaw = safe(body.contact, 120);
   const digits = contactRaw.replace(/[\s-]/g, '');
@@ -160,7 +163,7 @@ export async function onRequest(context) {
       if (context.waitUntil) context.waitUntil(fallback);
       else await fallback;
     }
-    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', received: false, stored: false }, 503, origin);
+    return json({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', received: false, stored: false, chat_version: chatVersion, stage: CONSULTATION_STAGE, record_status: 'crm_unavailable' }, 503, origin);
   }
-  return json({ ok: true, received: true, stored: true, id: crm.data.lead_id || requestId, qa, duplicate: !!crm.data.duplicate, crm_synced: true }, 200, origin);
+  return json({ ok: true, received: true, stored: true, id: crm.data.lead_id || requestId, qa, duplicate: !!crm.data.duplicate, crm_synced: true, chat_version: chatVersion, stage: CONSULTATION_STAGE, record_status: 'crm_synced' }, 200, origin);
 }

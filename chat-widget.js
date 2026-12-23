@@ -93,15 +93,41 @@
   var input = $('vchatInput');
   var sendBtn = $('vchatSend');
 
-  var state = { step: null, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
+  var CHAT_VERSION = '2026-12-chat-v2';
+  var FLOW = {
+    CLOSED: 'closed', OPEN: 'open', IDLE: 'idle', ANSWER_PENDING: 'answer_pending', ANSWER_READY: 'answer_ready', ANSWER_ERROR: 'answer_error',
+    LEAD_NAME: 'lead_name', LEAD_CONTACT: 'lead_contact', LEAD_COURSE: 'lead_course', LEAD_MESSAGE: 'lead_message', LEAD_CONSENT: 'lead_consent',
+    SUBMIT_ATTEMPT: 'submit_attempt', SUBMITTED: 'submitted', SUBMIT_UNAVAILABLE: 'submit_unavailable', SUBMIT_ERROR: 'submit_error', CANCELLED: 'cancelled'
+  };
+  var TRACK_EVENTS = {
+    chat_open: true, chat_close: true, chat_state_change: true, chat_quick_reply: true, chat_message_send: true, chat_answer_result: true,
+    chat_course_recommend: true, chat_course_click: true, chat_lead_start: true, chat_lead_step: true, chat_lead_cancel: true,
+    chat_lead_consent_view: true, chat_lead_submit_attempt: true, chat_lead_submit: true, chat_lead_result: true, generate_lead: true
+  };
+  var state = { step: null, flowState: FLOW.CLOSED, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
   var QA = /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
 
-  // ---------- gtag (사이트와 같은 기준: 분석 동의를 했고 점검 모드가 아닐 때만 보낸다) ----------
+  // ---------- gtag (동의가 있고 QA 모드가 아닐 때만, PII 없이 표준 퍼널 상태를 보낸다) ----------
+  function cleanTrackParams(params) {
+    var result = { chat_version: CHAT_VERSION, funnel_stage: state.flowState };
+    Object.keys(params || {}).forEach(function (key) {
+      if (/^(name|contact|email|phone|message|address|resident|card|account|password)(?:$|_text|_value)$/i.test(key)) return;
+      var value = params[key];
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') result[key] = value;
+    });
+    return result;
+  }
   function track(name, params) {
-    if (QA || !window.varisAnalyticsAllowed) return;
+    if (!TRACK_EVENTS[name] || QA || !window.varisAnalyticsAllowed) return;
     try {
-      if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+      if (typeof window.gtag === 'function') window.gtag('event', name, cleanTrackParams(params));
     } catch (_) { /* 추적 실패가 채팅을 막으면 안 된다 */ }
+  }
+  function setFlowState(next, meta) {
+    var previous = state.flowState;
+    state.flowState = Object.keys(FLOW).some(function (key) { return FLOW[key] === next; }) ? next : FLOW.IDLE;
+    panel.setAttribute('data-chat-state', state.flowState);
+    if (previous !== state.flowState) track('chat_state_change', Object.assign({ previous_state: previous, next_state: state.flowState }, meta || {}));
   }
 
   // ---------- attribution: 기존 varis_src first-touch 구조와 연결 ----------
@@ -230,6 +256,9 @@
       span.textContent = '현재 VARIS 상담 폼과 같은 과정 항목입니다. 자세한 내용은 과정 안내 또는 상담에서 확인해 주세요.';
       a.appendChild(strong);
       a.appendChild(span);
+      a.addEventListener('click', function () {
+        track('chat_course_click', { course_label: label, recommendation_source: source, destination: href });
+      });
       wrap.appendChild(a);
     });
     if (labels.length) { log.appendChild(wrap); scrollLog(); }
@@ -268,6 +297,7 @@
 
   function recommend(k) {
     user(RECOMMEND[k].title);
+    track('chat_course_recommend', { recommendation: k, course_count: RECOMMEND[k].keys.length });
     bot('이런 과정을 추천드려요. 자세한 내용은 아래 카드에서 확인해 주세요.');
     courseLinks(RECOMMEND[k].keys, 'chat_recommend');
     mainChips();
@@ -306,6 +336,8 @@
     state.step = 'name';
     state.lead = {};
     state.consentChecked = false;
+    setFlowState(FLOW.LEAD_NAME);
+    track('chat_lead_start', { source: 'quick_or_topic' });
     bot('상담 신청을 도와드릴게요. 이름을 알려 주세요. (2~30자)');
     setChips([{ id: 'cancel', label: '신청 취소' }]);
     setInput(true, '이름');
@@ -313,8 +345,11 @@
   }
 
   function cancelLead() {
+    var previousStep = state.step || 'unknown';
     state.step = null;
     state.lead = {};
+    setFlowState(FLOW.CANCELLED, { previous_step: previousStep });
+    track('chat_lead_cancel', { previous_step: previousStep });
     bot('상담 신청을 취소했어요. 다른 질문이 있으면 말씀해 주세요.');
     setInput(true);
     mainChips();
@@ -322,6 +357,8 @@
 
   function askContact() {
     state.step = 'contact';
+    setFlowState(FLOW.LEAD_CONTACT);
+    track('chat_lead_step', { step: 'contact' });
     bot('연락 가능한 휴대폰 번호 또는 이메일을 알려 주세요. (예: 010-1234-5678 / name@example.com)');
     setInput(true, '연락처');
     setChips([{ id: 'cancel', label: '신청 취소' }]);
@@ -330,6 +367,8 @@
 
   function askCourse() {
     state.step = 'course';
+    setFlowState(FLOW.LEAD_COURSE);
+    track('chat_lead_step', { step: 'course' });
     bot('관심 있는 과정을 골라 주세요.');
     setInput(false, '아래 버튼에서 골라 주세요');
     setChips(catalogChoices().map(function (c) {
@@ -346,6 +385,8 @@
 
   function askMessage() {
     state.step = 'message';
+    setFlowState(FLOW.LEAD_MESSAGE);
+    track('chat_lead_step', { step: 'message' });
     bot('문의 내용을 간단히 적어 주세요. (선택, 500자 이내) 건너뛰어도 됩니다.');
     setInput(true, '문의 내용 (선택)');
     setChips([{ label: '건너뛰기', onClick: function () { user('건너뛰기'); state.lead.message = ''; askConsent(); } },
@@ -355,6 +396,8 @@
 
   function askConsent() {
     state.step = 'consent';
+    setFlowState(FLOW.LEAD_CONSENT);
+    track('chat_lead_consent_view', { consent_scope: 'consultation' });
     setInput(false, '아래 카드에서 동의 후 신청해 주세요');
     setChips([{ id: 'cancel', label: '신청 취소' }]);
 
@@ -461,6 +504,8 @@
   function submitLead(btn, cb, hp) {
     if (state.busy || !cb.checked) return;
     state.busy = true;
+    setFlowState(FLOW.SUBMIT_ATTEMPT);
+    track('chat_lead_submit_attempt', { consent: true, course_selected: !!state.lead.course });
     btn.disabled = true;
     btn.textContent = '보내는 중…';
 
@@ -468,6 +513,9 @@
     var payload = {
       request_id: state.lead.request_id,
       chat_session_id: state.sessionId,
+      chat_version: CHAT_VERSION,
+      flow_state: FLOW.SUBMIT_ATTEMPT,
+      funnel_stage: 'consultation_requested',
       qa: QA,
       name: state.lead.name,
       contact: state.lead.contact,
@@ -507,8 +555,10 @@
   }
 
   function onLeadSuccess(receipt) {
+    setFlowState(FLOW.SUBMITTED, { record_status: receipt.record_status || 'crm_synced' });
     if (!receipt.qa) {
-    track('chat_lead_submit', { status: 'success', course: state.lead.course, page_location: location.href });
+    track('chat_lead_submit', { status: 'success', course: state.lead.course, record_status: receipt.record_status || 'crm_synced', page_location: location.href });
+    track('chat_lead_result', { status: 'success', record_status: receipt.record_status || 'crm_synced', stage: receipt.stage || 'consultation_requested' });
     // 기존 applyForm 과 같은 방식으로 리드 이벤트를 함께 남긴다.
     if (!receipt.duplicate) track('generate_lead', { form_id: 'chatLead', lead_type: 'consultation', page_location: location.href });
     }
@@ -523,7 +573,9 @@
   }
 
   function onLeadUnavailable() {
-    track('chat_lead_submit', { status: 'unavailable', course: state.lead.course, page_location: location.href });
+    setFlowState(FLOW.SUBMIT_UNAVAILABLE, { record_status: 'crm_unavailable' });
+    track('chat_lead_submit', { status: 'unavailable', course: state.lead.course, record_status: 'crm_unavailable', page_location: location.href });
+    track('chat_lead_result', { status: 'unavailable', record_status: 'crm_unavailable', stage: 'consultation_requested' });
     state.step = null;
     bot('지금은 상담 신청을 자동으로 접수하는 시스템이 연결되어 있지 않습니다. 죄송합니다. ' +
       '아래 주소로 이름, 연락처, 관심 과정을 보내 주시면 확인 후 답변드리겠습니다.');
@@ -537,7 +589,9 @@
   }
 
   function onLeadError(message, status) {
-    track('chat_lead_submit', { status: status, course: state.lead.course, page_location: location.href });
+    setFlowState(FLOW.SUBMIT_ERROR, { record_status: status });
+    track('chat_lead_submit', { status: status, course: state.lead.course, record_status: status, page_location: location.href });
+    track('chat_lead_result', { status: status, record_status: status, stage: 'consultation_requested' });
     bot(message);
     setInput(true);
     setChips([{ id: 'lead', label: '다시 신청' }, { label: '이메일 문의', onClick: function () { window.location.href = 'mailto:' + CONFIG.supportEmail; } }]);
@@ -559,6 +613,7 @@
     if (field === 'course') return askCourse();
     if (field === 'message') return askMessage();
     state.step = null;
+    setFlowState(FLOW.IDLE);
     setInput(true);
     mainChips();
   }
@@ -623,8 +678,9 @@
     if (state.step) return handleLeadText(text);
 
     if (state.persistReady) {
+      setFlowState(FLOW.ANSWER_PENDING);
       setInput(false, '답변을 확인하는 중…');
-      return askRemote(text).then(function (result) { bot(result.answer); setInput(true); startAgentPolling(); }).catch(function () { bot('자동 답변 연결이 잠시 지연되고 있습니다. 상담 신청을 남겨 주시면 상담원이 대화 이력과 함께 확인합니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
+      return askRemote(text).then(function (result) { setFlowState(FLOW.ANSWER_READY); track('chat_answer_result', { status: 'success', persisted: true }); bot(result.answer); setInput(true); startAgentPolling(); }).catch(function () { setFlowState(FLOW.ANSWER_ERROR); track('chat_answer_result', { status: 'error', persisted: true }); bot('자동 답변 연결이 잠시 지연되고 있습니다. 상담 신청을 남겨 주시면 상담원이 대화 이력과 함께 확인합니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
     }
     var topic = matchTopic(text);
     if (topic === 'course') return askCourseType();
@@ -632,8 +688,9 @@
     if (topic === 'hours') return answerHours();
     if (topic === 'privacy') return answerPrivacy();
     if (topic === 'lead') return startLead();
+    setFlowState(FLOW.ANSWER_PENDING);
     setInput(false, '답변을 확인하는 중…');
-    return askRemote(text, false).then(function (result) { bot(result.answer); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); }).catch(function () { bot('정확히 답변드리기 어려운 질문이에요. 상담 신청을 남겨 주시면 담당자가 직접 답변드리겠습니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
+    return askRemote(text, false).then(function (result) { setFlowState(FLOW.ANSWER_READY); track('chat_answer_result', { status: 'success', persisted: false }); bot(result.answer); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); }).catch(function () { setFlowState(FLOW.ANSWER_ERROR); track('chat_answer_result', { status: 'error', persisted: false }); bot('정확히 답변드리기 어려운 질문이에요. 상담 신청을 남겨 주시면 담당자가 직접 답변드리겠습니다.'); setInput(true); setChips([{ id: 'lead', label: '상담 신청' }, { id: 'course', label: '과정 추천' }]); });
   }
 
   // ---------- 열기/닫기/포커스 ----------
@@ -642,6 +699,7 @@
   function openPanel() {
     if (isOpen()) return;
     panel.hidden = false;
+    setFlowState(FLOW.OPEN);
     launch.setAttribute('aria-expanded', 'true');
     launch.setAttribute('aria-label', '상담 채팅 닫기');
     track('chat_open', { page_location: location.href, page_path: location.pathname, surface: window.matchMedia('(max-width: 560px)').matches ? 'mobile_sheet' : 'desktop_panel' });
@@ -662,6 +720,8 @@
   function closePanel(restoreFocus) {
     if (!isOpen()) return;
     stopAgentPolling();
+    setFlowState(FLOW.CLOSED);
+    track('chat_close', { reason: restoreFocus ? 'user_action' : 'programmatic' });
     panel.hidden = true;
     launch.setAttribute('aria-expanded', 'false');
     launch.setAttribute('aria-label', '상담 채팅 열기');
@@ -705,6 +765,8 @@
 
   // 첫 방문 유입 기록은 페이지 로드 시점에 한 번 남긴다.
   captureFirstTouch();
+  panel.setAttribute('data-chat-version', CHAT_VERSION);
+  setFlowState(FLOW.CLOSED);
   setInput(true);
   mainChips();
 })();

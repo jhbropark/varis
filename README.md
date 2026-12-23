@@ -66,3 +66,25 @@ vercel --prod
 메일 설정이 없거나 Brevo가 실패해도 신청 데이터는 보존되고 신청 API는 성공을 반환합니다. 응답의 `confirmation_email`과 KV의 `email_delivery`로 발송 상태를 구분합니다. 관리자 리포트는 `Authorization: Bearer <REPORT_KEY>` 또는 `X-Report-Key` 헤더로 조회하며 이메일과 전화번호는 마스킹됩니다.
 
 <!-- deploy trigger 2026-10-30 18:40 -->
+
+## Chat 퍼널 보완 업데이트
+
+Chat 위젯은 `2026-12-chat-v2` 상태값과 이벤트 스키마를 사용한다. 분석 이벤트는 `window.varisAnalyticsAllowed`가 true이고 `?qa=1`이 아닐 때만 전송되며, 이름·연락처·이메일·전화번호·문의 내용 등 직접 식별 정보는 이벤트 payload에서 제거한다.
+
+### 표준 상태
+
+`closed`, `open`, `idle`, `answer_pending`, `answer_ready`, `answer_error`, `lead_name`, `lead_contact`, `lead_course`, `lead_message`, `lead_consent`, `submit_attempt`, `submitted`, `submit_unavailable`, `submit_error`, `cancelled`
+
+### 전환 경계
+
+`chat_open` → `chat_lead_start` → `chat_lead_consent_view` → `chat_lead_submit_attempt` → `chat_lead_result` → `generate_lead`
+
+`generate_lead`는 CRM 응답이 `crm_synced`이고 중복이 아닐 때만 발생한다. 503 응답은 `submit_unavailable` 및 `record_status=crm_unavailable`로 남기며 접수 성공으로 세지 않는다.
+
+### QA
+
+```bash
+node --test tests/api-limits.test.mjs tests/chat-widget-static.test.mjs
+```
+
+브라우저 수동 검수는 `https://varis.kr/?qa=1`에서 진행한다. QA 모드에서는 GA4 이벤트를 보내지 않으므로, 실제 사용자 전환과 섞이지 않는다.
