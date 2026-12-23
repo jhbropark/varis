@@ -315,6 +315,8 @@ document.getElementById('genCopy').addEventListener('click', ()=> copyText($('#g
 
 // 폼 제출 -> /api/oneday-apply
 const form=$('#applyForm');
+let formStarted=false;
+form.addEventListener('focusin', ()=>{ if(formStarted) return; formStarted=true; if(window.varisTrack) window.varisTrack('form_start',{form_id:'applyForm',form_name:'oneday_apply'}); });
 form.addEventListener('submit', async (e)=>{
   e.preventDefault();
   const btn=$('#submitBtn');
@@ -348,6 +350,8 @@ form.addEventListener('submit', async (e)=>{
     if(!r.ok || !j.ok){ throw new Error(j.reason || '신청에 실패했습니다. 잠시 후 다시 시도해 주세요.'); }
     const share = j.share_url || base + '?applied=' + (j.id||'');
     notify(msg, '신청이 접수되었습니다. 이메일 또는 전화 확인 전에는 상담 신청으로 확정되지 않습니다. 확인 링크: '+ share, true);
+    // 실제 접수만 전환으로 센다(중복 보류·차단·격리 응답 제외). 개인정보는 보내지 않는다.
+    if(j.verification_status==='pending_manual_confirmation' && window.varisTrack) window.varisTrack('generate_lead',{form_id:'applyForm',form_name:'oneday_apply',lead_type:'oneday_seminar',submission_status:'pending_confirmation'});
     // 링크 박스 갱신
     $('#linkInput').value = share;
     $('#currentLink').textContent = share;
@@ -368,11 +372,16 @@ form.addEventListener('submit', async (e)=>{
 
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-FFGE099JDE"></script>
 <script>
+/* 홈에서 분석을 거부했거나 QA 접속이면 측정하지 않는다. */
+window.varisQa=/(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
+window.varisAnalyticsDenied=false;
+try{window.varisAnalyticsDenied=localStorage.getItem('varis_analytics_consent_v1')==='denied';}catch(e){}
+if(window.varisQa||window.varisAnalyticsDenied)window['ga-disable-G-FFGE099JDE']=true;
 window.dataLayer=window.dataLayer||[];
 function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());
 gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
 gtag('config','G-FFGE099JDE',{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
 gtag('event','page_view',{page_location:location.href,page_path:location.pathname,page_title:document.title,tracking_domain:location.hostname});
-window.varisTrack=function(name,params){try{gtag('event',name,Object.assign({tracking_domain:location.hostname,page_path:location.pathname},params||{}));}catch(e){}};
+window.varisTrack=function(name,params){if(window.varisQa||window.varisAnalyticsDenied)return;try{gtag('event',name,Object.assign({tracking_domain:location.hostname,page_path:location.pathname},params||{}));}catch(e){}};
 </script>
