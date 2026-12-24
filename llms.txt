@@ -21,6 +21,9 @@
 
 ## 과정 경로
 
+- [AI GRAPHICS 무료 입문](https://start.varis.kr/): 주간 제작 팁 뉴스레터와 입문 안내 · [사이트맵](https://start.varis.kr/sitemap.xml)
+- [AI GRAPHICS 실무 워크숍](https://workshop.varis.kr/): 8주 오프라인 과정으로 작품 1편과 포트폴리오 덱을 완성합니다. 다음 기수 일정은 과정 페이지에서 확인하세요. · [사이트맵](https://workshop.varis.kr/sitemap.xml)
+
 - [과정별 결과물 비교](https://varis.kr/#online-first): 입문 VOD, AI 영상 실무, 전문가 과정, 소그룹, 1:1, 온라인 코칭의 작업 예시와 포트폴리오 구성 팁
 - [AI 3D 제작 VOD 5개 과정](https://vod.varis.kr/): 42차시 · 3개월 이용
 - [VARIS AI](https://ai.varis.kr/): AI 영상 도구 29개 실무 교육
