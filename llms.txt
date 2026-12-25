@@ -9,6 +9,7 @@
 - [원데이 세미나](https://varis.kr/oneday): 첫 제작 장면을 경험하고 참석·완료·상담 동의를 분리해 확인합니다.
 - [파트너십](https://varis.kr/partners): 기관·커뮤니티 공동 운영 안내입니다.
 - [청소년 AI GRAPHICS Youth Lab](https://varis.kr/youth-ai-graphics): 중학생·고등학생이 자기 아이디어를 AI GRAPHICS 한 편으로 완성하는 4주 프로젝트 트랙. 현재 1기 관심 등록을 받습니다.
+- [청소년 PKM 프로젝트 워크숍](https://varis.kr/youth-pkm-workshop-2027): 관심사를 기록하고 질문으로 발전시킨 뒤 AI GRAPHICS 결과물과 제작 리포트로 완성하는 4주 워크숍. 1기 사전 관심 등록 단계입니다.
 
 ## 현재 안내 과정
 
@@ -19,6 +20,9 @@
 - 지원 자격·자부담 조건: 개인별 상담 확인
 
 ## 과정 경로
+
+- [AI GRAPHICS 무료 입문](https://start.varis.kr/): 주간 제작 팁 뉴스레터와 입문 안내 · [사이트맵](https://start.varis.kr/sitemap.xml)
+- [AI GRAPHICS 실무 워크숍](https://workshop.varis.kr/): 8주 오프라인 과정으로 작품 1편과 포트폴리오 덱을 완성합니다. 다음 기수 일정은 과정 페이지에서 확인하세요. · [사이트맵](https://workshop.varis.kr/sitemap.xml)
 
 - [과정별 결과물 비교](https://varis.kr/#online-first): 입문 VOD, AI 영상 실무, 전문가 과정, 소그룹, 1:1, 온라인 코칭의 작업 예시와 포트폴리오 구성 팁
 - [AI 3D 제작 VOD 5개 과정](https://vod.varis.kr/): 42차시 · 3개월 이용
