@@ -9,12 +9,12 @@ const css = readFileSync(new URL('../chat-widget.css', import.meta.url), 'utf8')
 const lead = readFileSync(new URL('../functions/api/chat/lead.js', import.meta.url), 'utf8');
 
 const requiredIds = ['vchat', 'vchatLaunch', 'vchatPanel', 'vchatTitle', 'vchatLog', 'vchatQuick', 'vchatInput', 'vchatSend'];
-const requiredStates = ['closed', 'open', 'idle', 'answer_pending', 'answer_ready', 'answer_error', 'lead_name', 'lead_contact', 'lead_course', 'lead_message', 'lead_consent', 'submit_attempt', 'submitted', 'submit_unavailable', 'submit_error', 'cancelled'];
-const requiredEvents = ['chat_open', 'chat_close', 'chat_state_change', 'chat_message_send', 'chat_answer_result', 'chat_course_click', 'chat_lead_start', 'chat_lead_consent_view', 'chat_lead_submit_attempt', 'chat_lead_result', 'generate_lead'];
+const requiredStates = ['closed', 'open', 'idle', 'answer_pending', 'answer_ready', 'answer_error', 'diagnostic_start', 'diagnostic_question', 'diagnostic_complete', 'lead_name', 'lead_contact', 'lead_course', 'lead_message', 'lead_consent', 'submit_attempt', 'submitted', 'submit_unavailable', 'submit_error', 'cancelled'];
+const requiredEvents = ['chat_open', 'chat_close', 'chat_state_change', 'chat_message_send', 'chat_answer_result', 'chat_course_click', 'chat_diagnostic_start', 'chat_diagnostic_step', 'chat_diagnostic_complete', 'chat_recommendation_shown', 'chat_handoff_start', 'chat_lead_start', 'chat_lead_consent_view', 'chat_lead_submit_attempt', 'chat_lead_result', 'generate_lead'];
 
 test('Chat UI has a stable funnel surface and mobile stylesheet', () => {
   for (const id of requiredIds) assert.match(html, new RegExp('id=["\\\']' + id + '["\\\']'));
-  assert.match(html, /chat-widget\.js\?v=20261223/);
+  assert.match(html, /chat-widget\.js\?v=20261226/);
   assert.match(css, /max-width:\s*560px/);
   assert.match(css, /vchat-panel/);
 });
@@ -25,6 +25,9 @@ test('Chat uses canonical state and event vocabularies', () => {
   for (const event of requiredEvents) assert.match(widget, new RegExp(event.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')));
   assert.match(widget, /data-chat-state/);
   assert.match(widget, /chat_state_change/);
+  assert.match(widget, /진단 결과/);
+  assert.match(widget, /diagnosticSummary/);
+  assert.match(widget, /Object\.keys\(state\.diagnostic/);
 });
 
 test('Analytics payload blocks direct personal data and QA mode', () => {

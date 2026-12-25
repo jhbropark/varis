@@ -28,6 +28,15 @@
 .vchat-list li { word-break: keep-all; }
 
 .vchat-cards { display: grid; gap: 8px; align-self: stretch; }
+.vchat-diagnostic-summary { align-self: stretch; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #101010; color: var(--ink2); font-size: 12px; line-height: 1.55; word-break: keep-all; }
+.vchat-diagnostic-cards { display: grid; gap: 10px; align-self: stretch; }
+.vchat-diagnostic-card { display: flex; flex-direction: column; gap: 5px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: #0a0a0a; }
+.vchat-diagnostic-card:hover { border-color: var(--accent); }
+.vchat-diagnostic-card strong { font-size: 14px; line-height: 1.4; word-break: keep-all; }
+.vchat-diagnostic-card p { margin: 0; color: var(--ink2); font-size: 12.5px; line-height: 1.5; word-break: keep-all; }
+.vchat-diagnostic-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.vchat-diagnostic-actions .vchat-submit { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+.vchat-card-link { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
 .vchat-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0a0a0a; color: var(--ink); min-height: 44px; }
 .vchat-card:hover { border-color: var(--accent); }
 .vchat-card strong { font-size: 14px; line-height: 1.4; word-break: keep-all; }

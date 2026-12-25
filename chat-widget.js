@@ -66,11 +66,35 @@
     mentoring: { title: '1:1 멘토링을 원해요', keys: labelsMatching(/Premium|Elite|온라인 코칭/) }
   };
   var MAIN_CHIPS = [
-    { id: 'course', label: '과정 추천' },
+    { id: 'course', label: '내 과정 진단' },
     { id: 'fee', label: '수강료/지원금' },
     { id: 'lead', label: '상담 신청' },
     { id: 'hours', label: '운영시간' }
   ];
+  var DIAGNOSTIC_QUESTIONS = [
+    { key: 'goal', prompt: '지금 가장 가까운 목표는 무엇인가요?', options: [
+      { value: 'beginner', label: 'AI 3D를 처음 시작하고 싶어요' },
+      { value: 'ai_video', label: 'AI 영상 한 편을 완성하고 싶어요' },
+      { value: 'portfolio', label: '포트폴리오와 이직을 준비하고 싶어요' },
+      { value: 'improve', label: '이미 만든 작업을 개선하고 싶어요' }
+    ] },
+    { key: 'experience', prompt: '현재 제작 경험은 어느 정도인가요?', options: [
+      { value: 'new', label: '3D와 영상 모두 처음이에요' },
+      { value: 'design', label: '디자인·편집 경험은 있어요' },
+      { value: 'motion3d', label: '3D·모션 작업을 해본 적 있어요' },
+      { value: 'active', label: '지금 작업 중인 프로젝트가 있어요' }
+    ] },
+    { key: 'time', prompt: '일주일에 어느 정도 시간을 쓸 수 있나요?', options: [
+      { value: 'light', label: '2~4시간 정도' },
+      { value: 'steady', label: '5~10시간 정도' },
+      { value: 'focus', label: '주 5일 이상 집중할 수 있어요' }
+    ] }
+  ];
+  var DIAGNOSTIC_LABELS = {
+    goal: { beginner: 'AI 3D 입문', ai_video: 'AI 영상 완성', portfolio: '포트폴리오·이직', improve: '기존 작업 개선' },
+    experience: { new: '완전 초보', design: '디자인·편집 경험', motion3d: '3D·모션 경험', active: '프로젝트 진행 중' },
+    time: { light: '주 2~4시간', steady: '주 5~10시간', focus: '주 5일 이상' }
+  };
   var SENSITIVE_RE = /비밀번호|패스워드|password|주민등록|주민번호|카드\s?번호|계좌\s?번호|\bcvc\b/i;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var REQUEST_TIMEOUT_MS = 12000;
@@ -97,15 +121,17 @@
   var CHAT_VERSION = '2026-12-chat-v2';
   var FLOW = {
     CLOSED: 'closed', OPEN: 'open', IDLE: 'idle', ANSWER_PENDING: 'answer_pending', ANSWER_READY: 'answer_ready', ANSWER_ERROR: 'answer_error',
+    DIAGNOSTIC_START: 'diagnostic_start', DIAGNOSTIC_QUESTION: 'diagnostic_question', DIAGNOSTIC_COMPLETE: 'diagnostic_complete',
     LEAD_NAME: 'lead_name', LEAD_CONTACT: 'lead_contact', LEAD_COURSE: 'lead_course', LEAD_MESSAGE: 'lead_message', LEAD_CONSENT: 'lead_consent',
     SUBMIT_ATTEMPT: 'submit_attempt', SUBMITTED: 'submitted', SUBMIT_UNAVAILABLE: 'submit_unavailable', SUBMIT_ERROR: 'submit_error', CANCELLED: 'cancelled'
   };
   var TRACK_EVENTS = {
     chat_open: true, chat_close: true, chat_state_change: true, chat_quick_reply: true, chat_message_send: true, chat_answer_result: true,
-    chat_course_recommend: true, chat_course_click: true, chat_lead_start: true, chat_lead_step: true, chat_lead_cancel: true,
+    chat_course_recommend: true, chat_course_click: true, chat_diagnostic_start: true, chat_diagnostic_step: true, chat_diagnostic_complete: true,
+    chat_recommendation_shown: true, chat_handoff_start: true, chat_lead_start: true, chat_lead_step: true, chat_lead_cancel: true,
     chat_lead_consent_view: true, chat_lead_submit_attempt: true, chat_lead_submit: true, chat_lead_result: true, chat_authoritative_event: true, generate_lead: true
   };
-  var state = { step: null, flowState: FLOW.CLOSED, lead: {}, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
+  var state = { step: null, flowState: FLOW.CLOSED, lead: {}, diagnostic: {}, diagnosticQuestion: 0, busy: false, greeted: false, consentChecked: false, persistReady: false, sessionId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).slice(-12).padStart(12, '0'), transcript: [], lastServerIds: {}, polling: false, pollTimer: null, pollRun: 0, pollActiveAt: 0 };
   var QA = /(?:^|[?&])qa=(?:1|true)(?:&|$)/.test(location.search);
 
   // ---------- gtag (동의가 있고 QA 모드가 아닐 때만, PII 없이 표준 퍼널 상태를 보낸다) ----------
@@ -284,6 +310,144 @@
     if (labels.length) { log.appendChild(wrap); scrollLog(); }
   }
 
+  // ---------- 비개인정보 과정 진단 ----------
+  function catalogLabel(re, fallback) {
+    var match = catalogChoices().slice(1).filter(function (c) { return re.test(c.label); })[0];
+    return match ? match.label : fallback;
+  }
+
+  function diagnosticRecommendations() {
+    var goal = state.diagnostic.goal;
+    var experience = state.diagnostic.experience;
+    var time = state.diagnostic.time;
+    var labels;
+    if (goal === 'portfolio') {
+      labels = [catalogLabel(/전문가 과정/, '전문가 과정 — 6개월 이머시브 AI Graphics · 테크'), catalogLabel(/Elite/, 'Elite Small Group — 6개월 소수정예 그룹')];
+    } else if (goal === 'improve') {
+      labels = [catalogLabel(/온라인 코칭/, '온라인 코칭 — 단회 · 4회 · 월간'), catalogLabel(/Premium/, 'Premium 1:1 — 6개월 밀착 멘토링')];
+    } else if (goal === 'ai_video') {
+      labels = [catalogLabel(/VARIS AI/, 'VARIS AI — AI 영상 도구 29개'), catalogLabel(/VOD/, 'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)')];
+    } else {
+      labels = [catalogLabel(/VOD/, 'AI 3D 제작 VOD 5개 과정 — 42차시 (₩69,000)'), catalogLabel(/VARIS AI/, 'VARIS AI — AI 영상 도구 29개')];
+    }
+    if (time === 'light' && (goal === 'portfolio' || experience === 'new')) {
+      labels[1] = catalogLabel(/온라인 코칭|VARIS AI/, labels[1]);
+    }
+    return labels.filter(function (label, index, all) { return label && all.indexOf(label) === index; }).slice(0, 2);
+  }
+
+  function diagnosticReason(label) {
+    if (/VOD/.test(label)) return '처음 시작하면서 제작 흐름을 익히고, 15초 완성작까지 만들어 보고 싶은 경우에 맞습니다.';
+    if (/VARIS AI/.test(label)) return '기획부터 생성·편집·납품까지 AI 영상 한 편을 실제 프로젝트로 완성하고 싶은 경우에 맞습니다.';
+    if (/전문가 과정/.test(label)) return '포트폴리오와 이직을 목표로 더 긴 시간과 집중 훈련을 투자할 수 있을 때 적합합니다.';
+    if (/Elite/.test(label)) return '혼자 멈추지 않도록 주간 과제와 그룹 크리틱으로 작업을 끝까지 이어가는 방식입니다.';
+    if (/Premium/.test(label)) return '현재 작업에 맞춘 개인별 방향과 주간 피드백이 필요할 때 적합합니다.';
+    return '이미 만든 작업의 막힌 지점을 짧게 점검하고 다음 수정 순서를 정하고 싶을 때 적합합니다.';
+  }
+
+  function diagnosticOutcome(label) {
+    if (/VOD/.test(label)) return '남는 결과물: 15초 루프 완성작 1편 + 제작 파일';
+    if (/VARIS AI/.test(label)) return '남는 결과물: AI 영상 프로젝트 1편 + 제작·납품 과정';
+    if (/전문가 과정/.test(label)) return '남는 결과물: 실무형 포트폴리오와 프로젝트 제작 경험';
+    if (/Elite/.test(label)) return '남는 결과물: 개인 포트폴리오 1편 + 스타일 테스트';
+    if (/Premium/.test(label)) return '남는 결과물: 개인 대표작 1편 이상 + 단계별 피드백 기록';
+    return '남는 결과물: 기존 작업 수정안과 다음 제작 계획';
+  }
+
+  function diagnosticSummary() {
+    var d = state.diagnostic || {};
+    var labels = diagnosticRecommendations();
+    return ('진단 결과 | 목표: ' + (DIAGNOSTIC_LABELS.goal[d.goal] || '미선택') +
+      ' | 현재: ' + (DIAGNOSTIC_LABELS.experience[d.experience] || '미선택') +
+      ' | 시간: ' + (DIAGNOSTIC_LABELS.time[d.time] || '미선택') +
+      ' | 추천: ' + labels.join(' / ')).slice(0, 450);
+  }
+
+  function startDiagnostic() {
+    state.step = null;
+    state.diagnostic = {};
+    state.diagnosticQuestion = 0;
+    setFlowState(FLOW.DIAGNOSTIC_START);
+    track('chat_diagnostic_start', { question_count: DIAGNOSTIC_QUESTIONS.length });
+    bot('세 가지 질문으로 현재 상황에 맞는 과정을 찾아드릴게요. 이름과 연락처는 받지 않습니다.');
+    askDiagnosticQuestion();
+  }
+
+  function askDiagnosticQuestion() {
+    var question = DIAGNOSTIC_QUESTIONS[state.diagnosticQuestion];
+    if (!question) return showDiagnosticResult();
+    setFlowState(FLOW.DIAGNOSTIC_QUESTION, { question: question.key });
+    track('chat_diagnostic_step', { step: state.diagnosticQuestion + 1, question: question.key });
+    bot(question.prompt);
+    setInput(false, '아래 선택지에서 골라 주세요');
+    setChips(question.options.map(function (option) {
+      return { label: option.label, onClick: function () { chooseDiagnosticOption(question, option); } };
+    }).concat([{ id: 'cancel', label: '진단 중단' }]));
+  }
+
+  function chooseDiagnosticOption(question, option) {
+    user(option.label);
+    state.diagnostic[question.key] = option.value;
+    state.diagnosticQuestion += 1;
+    if (state.diagnosticQuestion >= DIAGNOSTIC_QUESTIONS.length) return showDiagnosticResult();
+    askDiagnosticQuestion();
+  }
+
+  function showDiagnosticResult() {
+    var labels = diagnosticRecommendations();
+    setFlowState(FLOW.DIAGNOSTIC_COMPLETE, { recommendation_count: labels.length });
+    track('chat_diagnostic_complete', { recommendation_count: labels.length });
+    track('chat_recommendation_shown', { recommendation_count: labels.length });
+    bot('진단 결과를 정리했어요. 아래 추천은 현재 목표·경험·투자 시간에 맞춘 1차 제안입니다.');
+    var summary = document.createElement('p');
+    summary.className = 'vchat-diagnostic-summary';
+    summary.textContent = diagnosticSummary();
+    log.appendChild(summary);
+    var wrap = document.createElement('div');
+    wrap.className = 'vchat-diagnostic-cards';
+    labels.forEach(function (label) {
+      var card = document.createElement('div');
+      card.className = 'vchat-diagnostic-card';
+      var strong = document.createElement('strong');
+      strong.textContent = label;
+      var reason = document.createElement('p');
+      reason.textContent = '추천 이유: ' + diagnosticReason(label);
+      var outcome = document.createElement('p');
+      outcome.textContent = diagnosticOutcome(label);
+      var actions = document.createElement('div');
+      actions.className = 'vchat-diagnostic-actions';
+      var detail = document.createElement('a');
+      detail.className = 'vchat-card-link';
+      detail.href = courseUrl(label);
+      detail.textContent = '과정 자세히 보기';
+      if (detail.href.indexOf('http') === 0) { detail.target = '_blank'; detail.rel = 'noopener'; }
+      detail.addEventListener('click', function () { track('chat_course_click', { course_label: label, recommendation_source: 'diagnostic', destination: detail.href }); });
+      var handoff = document.createElement('button');
+      handoff.type = 'button';
+      handoff.className = 'vchat-submit';
+      handoff.textContent = '이 추천으로 상담';
+      handoff.addEventListener('click', function () { handoffDiagnostic(label); });
+      actions.appendChild(detail);
+      actions.appendChild(handoff);
+      card.appendChild(strong);
+      card.appendChild(reason);
+      card.appendChild(outcome);
+      card.appendChild(actions);
+      wrap.appendChild(card);
+    });
+    log.appendChild(wrap);
+    scrollLog();
+    setInput(true, '추천 결과에 대해 더 물어보세요');
+    setChips([{ id: 'course', label: '진단 다시 하기' }, { id: 'lead', label: '과정 없이 상담 신청' }]);
+  }
+
+  function handoffDiagnostic(label) {
+    track('chat_handoff_start', { handoff_source: 'diagnostic', course_selected: true });
+    state.lead.course = label;
+    state.lead.course_label = label;
+    startLead(label);
+  }
+
   // ---------- 주제별 즉시 답변 (FAQ) ----------
   function answerHours() {
     if (CONFIG.operatingHours) {
@@ -343,7 +507,7 @@
     track('chat_quick_reply', { reply_id: id, page_location: location.href });
     var label = (MAIN_CHIPS.filter(function (c) { return c.id === id; })[0] || {}).label;
     if (label) user(label);
-    if (id === 'course') return askCourseType();
+    if (id === 'course') return startDiagnostic();
     if (id === 'fee') return answerFee();
     if (id === 'hours') return answerHours();
     if (id === 'lead') return startLead();
@@ -352,13 +516,13 @@
   }
 
   // ---------- 상담 신청 흐름: name → contact → course → message → consent → submit ----------
-  function startLead() {
+  function startLead(prefillCourse) {
     state.step = 'name';
-    state.lead = {};
+    state.lead = prefillCourse ? { course: prefillCourse, course_label: prefillCourse } : {};
     state.consentChecked = false;
     setFlowState(FLOW.LEAD_NAME);
-    track('chat_lead_start', { source: 'quick_or_topic' });
-    bot('상담 신청을 도와드릴게요. 이름을 알려 주세요. (2~30자)');
+    track('chat_lead_start', { source: prefillCourse ? 'diagnostic_handoff' : 'quick_or_topic', diagnostic: !!prefillCourse });
+    bot(prefillCourse ? '진단 결과를 바탕으로 상담 신청을 도와드릴게요. 이름을 알려 주세요. (2~30자)' : '상담 신청을 도와드릴게요. 이름을 알려 주세요. (2~30자)');
     setChips([{ id: 'cancel', label: '신청 취소' }]);
     setInput(true, '이름');
     input.focus();
@@ -427,7 +591,7 @@
     var summary = document.createElement('dl');
     summary.className = 'vchat-summary';
     [['이름', state.lead.name], ['연락처', state.lead.contact], ['관심 과정', state.lead.course_label],
-      ['문의 내용', state.lead.message || '(없음)']].forEach(function (row) {
+      ['문의 내용', state.lead.message || '(없음)'], ['진단 결과', Object.keys(state.diagnostic || {}).length ? diagnosticSummary() : '(없음)']].forEach(function (row) {
       var dt = document.createElement('dt'); dt.textContent = row[0];
       var dd = document.createElement('dd'); dd.textContent = row[1];
       summary.appendChild(dt); summary.appendChild(dd);
@@ -513,7 +677,7 @@
       askContact();
     } else if (state.step === 'contact') {
       state.lead.contact = text;
-      askCourse();
+      if (state.lead.course) askMessage(); else askCourse();
     } else if (state.step === 'message') {
       state.lead.message = text.slice(0, 500);
       askConsent();
@@ -530,6 +694,9 @@
     btn.textContent = '보내는 중…';
 
     if (!state.lead.request_id) state.lead.request_id = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    var diagnosticText = Object.keys(state.diagnostic || {}).length ? diagnosticSummary() : '';
+    var messageText = state.lead.message || '';
+    if (diagnosticText) messageText = (messageText ? messageText + '\n\n' : '') + diagnosticText;
     var payload = {
       request_id: state.lead.request_id,
       chat_session_id: state.sessionId,
@@ -540,7 +707,7 @@
       name: state.lead.name,
       contact: state.lead.contact,
       course: state.lead.course,
-      message: state.lead.message || '',
+      message: messageText.slice(0, 500),
       consent: 'yes',
       website: hp.value || '',
       attribution: attributionPayload()
