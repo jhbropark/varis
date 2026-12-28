@@ -21,6 +21,30 @@ function safe(value, max) {
   return text.length > max ? text.slice(0, max) : text;
 }
 
+function pathOnly(value) {
+  const text = safe(value, 500);
+  if (!text) return '';
+  try {
+    return new URL(text, 'https://varis.kr').pathname || '/';
+  } catch {
+    return text.split(/[?#]/, 1)[0] || '';
+  }
+}
+
+function attributionJsonWithoutQuery(value) {
+  const text = safe(value, 1600);
+  if (!text) return '';
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && typeof parsed.landing_url === 'string') {
+      parsed.landing_url = pathOnly(parsed.landing_url);
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return text;
+  }
+}
+
 async function sendFormspree(payload, env) {
   const formspreeId = env.FORMSPREE_PARTNER || 'xbggqarg';
   try {
@@ -72,10 +96,10 @@ export async function onRequest(context) {
   const utm_medium = safe(body.utm_medium, 80);
   const utm_campaign = safe(body.utm_campaign, 80);
   const utm_content = safe(body.utm_content, 80);
-  const landing_url = safe(body.landing_url, 500);
-  const referrer = safe(body.referrer, 500);
-  const attribution_first_touch = safe(body.attribution_first_touch, 1600);
-  const attribution_last_touch = safe(body.attribution_last_touch, 1600);
+  const landing_url = pathOnly(body.landing_url);
+  const referrer = pathOnly(body.referrer);
+  const attribution_first_touch = attributionJsonWithoutQuery(body.attribution_first_touch);
+  const attribution_last_touch = attributionJsonWithoutQuery(body.attribution_last_touch);
   const event_name = safe(body.event_name, 80);
 
   if (!name || !organization || !email || !country || !org_type || !market) {

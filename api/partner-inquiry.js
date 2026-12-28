@@ -23,6 +23,16 @@ function safe(value, max) {
   return text.length > max ? text.slice(0, max) : text;
 }
 
+function pathOnly(value) {
+  const text = safe(value, 500);
+  if (!text) return '';
+  try {
+    return new URL(text, 'https://varis.kr').pathname || '/';
+  } catch {
+    return text.split(/[?#]/, 1)[0] || '';
+  }
+}
+
 async function sendFormspree(payload) {
   const formspreeId = process.env.FORMSPREE_PARTNER || process.env.FORMSPREE_ID || 'mvznljpl';
   try {
@@ -69,8 +79,8 @@ export default async function handler(req, res) {
   const utm_medium = safe(body.utm_medium, 80);
   const utm_campaign = safe(body.utm_campaign, 80);
   const utm_content = safe(body.utm_content, 80);
-  const landing_url = safe(body.landing_url, 500);
-  const referrer = safe(body.referrer, 500);
+  const landing_url = pathOnly(body.landing_url);
+  const referrer = pathOnly(body.referrer);
 
   if (!name || !organization || !email || !country || !org_type) return json(res, 400, { ok: false, reason: 'missing_required' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { ok: false, reason: 'invalid_email' });
