@@ -470,6 +470,7 @@ table.cmp tr:last-child th,table.cmp tr:last-child td{border-bottom:0}
   color:var(--accent);font-weight:700;margin-top:26px}
 
 /* works */
+.field-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:28px}.field-guide-grid a{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px}.field-guide-grid a:hover,.field-guide-grid a:focus-visible{border-color:var(--accent)}.field-guide-grid b{display:block;font-size:21px;color:var(--ink);line-height:1.3}.field-guide-grid span{display:block;color:var(--ink2);font-size:14px;margin-top:10px}@media(max-width:620px){.field-guide-grid{grid-template-columns:1fr}}
 .works{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
 .works a:first-child{grid-column:span 2}
 @media(max-width:760px){.works{grid-template-columns:1fr 1fr}}
@@ -534,6 +535,18 @@ form.apply h3{font-size:17px;font-weight:800;margin-bottom:18px;letter-spacing:-
 form.apply .btn{width:100%;justify-content:center}
 .fmsg{margin-top:12px;font-size:13.5px;text-align:center;min-height:20px}
 .fmsg.ok{color:var(--good)} .fmsg.err{color:#e07a7a}
+/* A separate path for next-cohort notices, not an application or consultation. */
+.interest-panel{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start;margin-top:32px;padding-top:32px;border-top:1px solid var(--line)}
+.interest-panel h3{font-size:clamp(21px,2.5vw,28px);line-height:1.35;margin-bottom:10px}
+.interest-panel p{color:var(--ink2);font-size:14px;line-height:1.7}
+.interest-panel .interest-scope{font-size:13px;color:var(--muted);margin-top:13px}
+.interest-panel form.apply{border-left:3px solid var(--accent)}
+.interest-panel .form-note{margin:0 0 17px}
+.interest-panel .consent a{color:var(--accent);text-underline-offset:3px}
+.interest-panel .interest-honeypot{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:860px){.interest-panel{grid-template-columns:1fr;gap:18px}}
+@media(max-width:480px){.interest-panel{margin-top:26px;padding-top:26px}.interest-panel form.apply{padding:20px}}
+
 
 /* footer */
 footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(--band)}
@@ -1357,6 +1370,19 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   </div>
 </section>
 
+<!-- ── FIELD GUIDES ── -->
+<section id="field-guides" class="band">
+  <div class="wrap">
+    <span class="eyebrow">제작 검수 도구</span>
+    <h2>설명보다 먼저, 손에 쥘 수 있는 검수표</h2>
+    <p class="lead">기존 도구·포맷 소개 글 다음에 직접 작업에 적용할 수 있는 빈 양식입니다. 완성 사례나 성과를 꾸며 넣지 않았습니다.</p>
+    <div class="field-guide-grid">
+      <a href="/glb-handoff-checklist.html"><b>GLB 파일 인계 검수표</b><span>다시 열기부터 재질·크기·동작까지 확인하고 기록합니다.</span></a>
+      <a href="/storyboard-shotlist.html"><b>콘티를 제작용 샷리스트로</b><span>LTX 기획 초안을 컷별 제작 방식과 검수 기준으로 바꿉니다.</span></a>
+    </div>
+  </div>
+</section>
+
 <!-- ── STUDIO ─────────────────────────────────────── -->
 <section class="band center">
   <div class="wrap">
@@ -1421,13 +1447,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         <ul class="apply-points">
           <li>AI 3D 제작 VOD · AI 영상 실무 · 필요할 때 선택하는 멘토링</li>
           <li>서울 상암 DDMC 실무 제작 공간 · 온라인 병행 가능</li>
-          <li>과정 안내·상담 요청 접수 중 · 다음 개강 일정은 별도 공지</li>
+          <li>상담 요청과 다음 기수 일정 알림은 별도로 받습니다</li>
         </ul>
-        <p class="apply-direct">직접 문의 · <a href="mailto:varis@varis.kr">varis@varis.kr</a></p>
+        <p class="apply-direct">일정만 궁금하다면 <a href="#interest">다음 기수 안내 신청</a>을 선택하세요. 직접 문의 · <a href="mailto:varis@varis.kr">varis@varis.kr</a></p>
       </div>
       <form class="apply" id="applyForm" action="/api/consult-intake" method="POST">
-        <h3>수강 · 상담 신청</h3>
-         <p class="form-note">연락처만 남겨도 됩니다. 영업일 기준 1일 내 전화 또는 이메일로 답변드립니다.</p>
+        <h3>과정 상담 요청</h3>
+         <p class="form-note">현재 과정과 목표를 함께 살펴봅니다. 다음 기수 일정 안내만 원한다면 아래 별도 양식을 이용해 주세요.</p>
         <input type="hidden" name="_subject" value="[VARIS 원페이지] 새 상담 신청" />
         <input type="hidden" name="lead_id" id="f_lead_id" />
         <input type="hidden" name="유입경로" id="f_source" />
@@ -1473,9 +1499,35 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
         <div class="field"><label for="f-msg">현재 고민 · 문의</label>
           <textarea id="f-msg" name="문의내용" rows="3" placeholder="현재 작업 상황이나 고민, 궁금한 점을 적어 주세요."></textarea></div>
         <label class="consent"><input type="checkbox" required />
-          <span>개인정보 수집·이용에 동의합니다. (상담 목적, 상담 완료 후 파기)</span></label>
-        <button type="submit" class="btn btn-accent btn-lg">상담 신청하기</button>
+          <span>개인정보 수집·이용에 동의합니다. (과정 상담 및 회신 목적, 상담 완료 후 파기)</span></label>
+        <button type="submit" class="btn btn-accent btn-lg">과정 상담 요청하기</button>
         <p class="fmsg" id="formMsg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="interest-panel" id="interest">
+      <div>
+        <h3>다음 기수 일정만 받아보세요.</h3>
+        <p>아직 일정이 정해지지 않았습니다. 확정되면 입력한 이메일로 일정 안내를 한 번 보내겠습니다. 지금 상담을 신청하거나 지원서를 제출하는 절차가 아닙니다.</p>
+        <p class="interest-scope">광고·뉴스레터 수신 동의와 무관합니다. 안내 전에도 삭제를 요청할 수 있습니다.</p>
+      </div>
+      <form class="apply" id="interestForm" action="/api/interest-intake" method="POST">
+        <h3>다음 기수 일정 안내 신청</h3>
+        <p class="form-note">이메일과 관심 과정만 받습니다. 확정 전에는 개강일을 약속하지 않습니다.</p>
+        <div class="field"><label for="i-email">안내받을 이메일 <i>*</i></label>
+          <input id="i-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+        <div class="field"><label for="i-course">관심 과정 <i>*</i></label>
+          <select id="i-course" name="course" required>
+            <option value="">선택해 주세요</option>
+            <option value="varis-pro">AI Graphics 전문가 과정</option>
+            <option value="varis-elite">소수정예 그룹</option>
+            <option value="varis-premium">1:1 멘토링</option>
+            <option value="undecided">아직 미정</option>
+          </select></div>
+        <div class="interest-honeypot" aria-hidden="true"><label for="i-website">웹사이트</label><input id="i-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+        <label class="consent"><input id="i-consent" type="checkbox" required />
+          <span>이메일·관심 과정을 다음 기수 일정 1회 안내 목적으로 수집·이용하는 데 동의합니다. 최대 180일 보관 후 삭제합니다. <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a></span></label>
+        <button type="submit" class="btn btn-accent btn-lg">일정 안내 신청하기</button>
+        <p class="fmsg" id="interestMsg" role="status" aria-live="polite"></p>
       </form>
     </div>
   </div>
@@ -1836,10 +1888,12 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     fetch(form.action,{method:'POST',body:JSON.stringify(payload),headers:{'Accept':'application/json','Content-Type':'application/json'}})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok){var err=new Error(data.reason||'fail');err.data=data;throw err;}return data;});})
       .then(function(data){
+        if(!data || data.crm_synced!==true || !data.lead_id)throw new Error('crm_unavailable');
         form.reset();
-        window.__varisLeadQa=!!(data&&data.qa);
-        msg.textContent=window.__varisLeadQa?'✓ 점검 접수가 저장되었습니다. 상담 집계에는 들어가지 않습니다.':'✓ 상담 신청이 접수되었습니다. 빠르게 연락드릴게요.';
+        var qa=!!(window.varisQa||data.qa||data.is_qa);
+        msg.textContent=qa?'점검 접수가 저장되었습니다. 상담 집계에는 들어가지 않습니다.':data.duplicate?'이미 접수된 상담 요청입니다. 별도 중복 집계는 하지 않습니다.':'상담 요청이 접수되었습니다. 확인 후 연락드리겠습니다.';
         msg.className='fmsg ok';
+        if(!qa&&!data.duplicate)window.varisTrack('generate_lead',{form_name:'course_consultation',lead_id:data.lead_id,event_id:eventId,flow_id:flowId,is_qa:false,submission_status:'crm_synced'});
       })
       .catch(function(err){
         msg.textContent=(err&&ERRORS[err.message])||'전송에 실패했습니다. 잠시 후 다시 시도하거나 varis@varis.kr로 연락 주세요.';
@@ -1848,16 +1902,42 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
       .finally(function(){ btn.disabled=false; btn.textContent=orig; });
   });
 })();
+/* ── 다음 기수 일정 안내: 상담 CRM·generate_lead 와 분리 ── */
+(function(){
+  var form=document.getElementById('interestForm'),msg=document.getElementById('interestMsg');
+  if(!form)return;
+  var errors={invalid_request:'이메일·관심 과정·동의를 확인해 주세요.',rate_limited:'요청이 많습니다. 잠시 후 다시 시도해 주세요.',storage_unavailable:'저장소에 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.'};
+  if(window.varisQa){var note=document.createElement('p');note.className='form-note';note.textContent='점검 모드입니다. 실제 안내 대상에 들어가지 않습니다.';form.insertBefore(note,form.querySelector('.field'));}
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=form.querySelector('button[type=submit]'),orig=btn.textContent;
+    var payload={email:form.querySelector('#i-email').value,course:form.querySelector('#i-course').value,consent:form.querySelector('#i-consent').checked,website:form.querySelector('#i-website').value,qa:!!window.varisQa,landing:location.pathname};
+    window.varisTrack('interest_registration_attempt',{form_id:form.id,course_id:payload.course,is_qa:payload.qa});
+    btn.disabled=true;btn.textContent='저장 중…';msg.textContent='';msg.className='fmsg';
+    fetch(form.action,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(payload)})
+      .then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok){throw new Error(data.reason||'fail');}return data;});})
+      .then(function(data){
+        if(data.status!=='saved'||!data.record_id)throw new Error('storage_unavailable');
+        form.reset();
+        msg.textContent=data.qa?'점검용 관심 등록이 저장되었습니다. 실제 안내 대상에는 포함되지 않습니다.':data.duplicate?'이미 같은 관심 과정으로 등록된 이메일입니다.':'일정 안내 신청이 저장되었습니다. 일정이 확정되면 이메일로 한 번 안내하겠습니다.';
+        msg.className='fmsg ok';
+        if(!data.qa&&!data.duplicate)window.varisTrack('interest_registration_saved',{form_id:form.id,course_id:payload.course,record_id:data.record_id,is_qa:false});
+      })
+      .catch(function(err){msg.textContent=errors[err.message]||'저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';msg.className='fmsg err';})
+      .finally(function(){btn.disabled=false;btn.textContent=orig;});
+  });
+})();
 </script>
 <script>
 (function(){
   if(!window.varisTrack)return;
-  var finderStarted=false, finderCompleted=false, leadSent=false;
+  var finderCompleted=false;
   document.addEventListener('click',function(e){
     var el=e.target&&e.target.closest?e.target.closest('a,button'):null;
     if(!el)return;
     if(el.matches('#finder .opt')&&!window.__varisFinderStarted){window.__varisFinderStarted=true;window.varisTrack('course_finder_start');}
     if(el.matches('.finder-consult,a[href="#apply"]'))window.varisTrack('course_apply_click',{course_id:el.getAttribute('data-course-id')||undefined});
+    if(el.matches('a[href="#interest"]'))window.varisTrack('interest_registration_click');
     if(el.matches('[data-pay]'))window.varisTrack('begin_checkout',{product_id:el.getAttribute('data-pay')||undefined});
     if(el.matches('a[href*="kakao"]'))window.varisTrack('kakao_click');
   });
@@ -1865,10 +1945,6 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
   if(finder&&window.MutationObserver)new MutationObserver(function(){
     if(!finderCompleted&&finder.querySelector('.result')){finderCompleted=true;window.varisTrack('course_finder_complete');}
   }).observe(finder,{subtree:true,childList:true});
-  var msg=document.getElementById('formMsg');
-  if(msg&&window.MutationObserver)new MutationObserver(function(){
-    if(!leadSent&&msg.classList.contains('ok')&&!window.__varisLeadQa){leadSent=true;window.varisTrack('generate_lead',{form_name:'course_apply',lead_id:window.__varisLeadId||undefined,event_id:window.__varisLeadEventId||undefined,flow_id:window.varisFlowId||undefined,is_qa:false,submission_status:'crm_synced'});}
-  }).observe(msg,{subtree:true,childList:true,attributes:true});
   document.querySelectorAll('form').forEach(function(form){var started=false;form.addEventListener('focusin',function(){if(started)return;started=true;window.varisTrack('form_start',{form_id:form.id||'',form_action:(form.getAttribute('action')||location.pathname).split('?')[0]});});});
 })();
 </script>
