@@ -471,6 +471,11 @@ table.cmp tr:last-child th,table.cmp tr:last-child td{border-bottom:0}
 
 /* works */
 .field-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:28px}.field-guide-grid a{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px}.field-guide-grid a:hover,.field-guide-grid a:focus-visible{border-color:var(--accent)}.field-guide-grid b{display:block;font-size:21px;color:var(--ink);line-height:1.3}.field-guide-grid span{display:block;color:var(--ink2);font-size:14px;margin-top:10px}@media(max-width:620px){.field-guide-grid{grid-template-columns:1fr}}
+.newsletter-callout{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:20px;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.newsletter-callout h3{font-size:20px;line-height:1.4;margin:0;color:var(--ink)}
+.newsletter-callout p{margin:8px 0 0;color:var(--ink2);font-size:14px}
+.newsletter-callout .btn{flex:none}
+@media(max-width:620px){.newsletter-callout{flex-direction:column;align-items:stretch}.newsletter-callout .btn{text-align:center}}
 .works{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
 .works a:first-child{grid-column:span 2}
 @media(max-width:760px){.works{grid-template-columns:1fr 1fr}}
@@ -1379,6 +1384,13 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 32px;background:var(
     <div class="field-guide-grid">
       <a href="/glb-handoff-checklist"><b>GLB 파일 인계 검수표</b><span>다시 열기부터 재질·크기·동작까지 확인하고 기록합니다.</span></a>
       <a href="/storyboard-shotlist"><b>콘티를 제작용 샷리스트로</b><span>LTX 기획 초안을 컷별 제작 방식과 검수 기준으로 바꿉니다.</span></a>
+    </div>
+    <div class="newsletter-callout" aria-label="VARIS 웹진 구독 안내">
+      <div>
+        <h3>VARIS 새 글과 AI·3D 제작 팁을 이메일로 받아보세요</h3>
+        <p>이메일만 입력하고 언제든 수신 거부할 수 있습니다. 상담·일정 안내 신청과는 별개입니다.</p>
+      </div>
+      <a class="btn btn-accent" href="https://start.varis.kr/?utm_source=varis.kr-home-field-guides&amp;utm_medium=owned&amp;utm_campaign=webzine_optin" data-cta="newsletter_subscribe" data-cta-type="newsletter" data-cta-position="field_guides">웹진 무료 구독</a>
     </div>
   </div>
 </section>
