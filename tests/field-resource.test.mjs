@@ -25,3 +25,23 @@ test('No contact fields, no automatic submission, measurement only with consent'
  assert.ok(js.includes('if(!allowed()||!window.gtag)return'));
  assert.ok(js.includes(".has('qa')"));
 });
+
+import {runInNewContext} from 'node:vm';
+test('direct visits can refuse, opt in, revoke and re-enable without duplicate page views',()=>{
+ for(const slug of slugs){const html=read(slug+'.html');for(const key of ['id="measurement"','id="stats-settings"','data-choice="granted"','data-choice="denied"','field-resource.js?v=consent-'])assert.ok(html.includes(key));}
+ for(const search of ['','?qa=1','?utm_source=qa_test']){
+  let saved, scripts=0;
+  const button=choice=>({dataset:{choice},addEventListener(k,fn){this[k]=fn},focus(){}});
+  const grant=button('granted'),deny=button('denied'),settings=button();
+  const panel={hidden:true,querySelector:()=>grant,querySelectorAll:()=>[grant,deny]};
+  const window={addEventListener(){}};
+  const document={body:{dataset:{brand:'VARIS',slug:'portfolio-check'}},head:{append(){scripts++}},querySelector:()=>null,querySelectorAll:()=>[],createElement:()=>({}),getElementById:id=>id==='measurement'?panel:settings};
+  runInNewContext(read('field-resource.js'),{window,document,URLSearchParams,URL,location:new URL(origin+'/portfolio-check'+search),localStorage:{getItem:()=>saved,setItem:(_,v)=>saved=v}});
+  assert.equal(scripts,0);assert.equal(panel.hidden,!!search);if(search)continue;
+  deny.click();assert.equal(saved,'denied');assert.equal(scripts,0);
+  settings.click();grant.click();assert.equal(saved,'granted');assert.equal(scripts,1);
+  settings.click();deny.click();assert.equal(window['ga-disable-G-FFGE099JDE'],true);
+  settings.click();grant.click();assert.equal(scripts,1);
+  assert.equal(window.dataLayer.filter(a=>a[1]==='page_view').length,1);
+ }
+});

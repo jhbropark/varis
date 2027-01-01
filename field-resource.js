@@ -5,12 +5,33 @@ const prod=location.hostname===(isV?'varis.kr':'www.sia.haus')&&location.protoco
 function allowed(){try{if(!prod)return false;if(isV)return localStorage.getItem('varis_analytics_consent_v1')==='granted';const x=JSON.parse(localStorage.getItem('siahaus_privacy_consent_v1')||'{}');return x.value==='accepted'&&x.version==='2026-12-23'}catch{return false}}
 const mid='G-FFGE099JDE',loc=location.origin+location.pathname;
 function send(name){if(!allowed()||!window.gtag)return;window.gtag('event',name,{send_to:mid,site_id:isV?'varis':'siahaus',resource:tool,page_location:loc,page_referrer:document.referrer?new URL(document.referrer).origin:''})}
-if(allowed()){
+let loaded=false;
+function startMeasurement(){
+ if(loaded||!allowed())return;
+ loaded=true;
  window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};
  const src=document.createElement('script');src.async=true;src.src='https://www.googletagmanager.com/gtag/js?id='+mid;document.head.append(src);
  window.gtag('js',new Date());const opts={send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:loc};const qp=new URLSearchParams(location.search);for(const k of ['source','medium','campaign','content']){const v=qp.get('utm_'+k);if(v&&/^[a-zA-Z0-9_.-]{1,64}$/.test(v))opts['campaign_'+(k==='campaign'?'name':k)]=v}
  window.gtag('config',mid,opts);send('page_view');
 }
+const consentKey='varis_analytics_consent_v1', panel=document.getElementById('measurement'), settings=document.getElementById('stats-settings');
+if(prod&&isV&&panel&&settings){
+ try{
+  const saved=localStorage.getItem(consentKey);
+  panel.hidden=saved==='granted'||saved==='denied';
+  settings.hidden=false;
+  settings.addEventListener('click',()=>{panel.hidden=false;panel.querySelector('button').focus()});
+  panel.querySelectorAll('[data-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+   const choice=btn.dataset.choice==='granted'?'granted':'denied';
+   window['ga-disable-'+mid]=choice!=='granted';
+   try{localStorage.setItem(consentKey,choice)}catch{panel.hidden=true;return}
+   panel.hidden=true;
+   if(choice==='granted')startMeasurement();
+  }));
+  window.addEventListener('storage',e=>{if(e.key===consentKey||e.key===null)window['ga-disable-'+mid]=!allowed()});
+ }catch{panel.hidden=true}
+}
+startMeasurement();
 document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',()=>send(a.dataset.go)));
 if(!form)return;
 const $=id=>document.getElementById(id);let plain='',started=false;
