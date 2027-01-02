@@ -1,4 +1,5 @@
 // Standalone resource intake. Never queue a consultation or the legacy fixed PDF.
+import {digest,putAudit,refreshEvents} from '../_shared/kit-ledger.js';
 import { limitRequests, limitSubmissions } from '../_shared/rate-limit.js';
 import { isQaSubmission } from '../_shared/qa.js';
 import { sendBrevoTransactional } from '../_brevo.js';
@@ -15,10 +16,11 @@ async function fingerprint(str){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
-export async function onRequest({request,env}){
+export async function onRequest(context){
+  const {request,env}=context;
   const origin=request.headers.get('Origin');
   const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Robots-Tag':'noindex','Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'};
-  const reply=(status,code)=>new Response(status===204?null:JSON.stringify({ok:status===200,code}),{headers,status});
+  const reply=(status,code)=>new Response(status===204?null:JSON.stringify({ok:status===200,code,...(code==='test_only'?{version:2,stored:false,sent:false}:{})}),{headers,status});
   if(!allowed.has(origin))return reply(403,'origin');
   headers['Access-Control-Allow-Origin']=origin;
   if(request.method==='OPTIONS')return reply(204);
@@ -44,7 +46,7 @@ export async function onRequest({request,env}){
   if(!kv||!env.BREVO_API_KEY?.trim()||!env.RATE_DB)return reply(503,'unavailable');
   // QA and reserved addresses are never persisted or sent to a provider.
   if(isQaSubmission({flag:b.qa,email}))return reply(202,'test_only');
-  const id=crypto.randomUUID(), time=new Date(),day=new Date(+time+32400000).toISOString().slice(0,10);
+  const ref=crypto.randomUUID().replaceAll('-',''),id=await digest(ref),time=new Date(),day=new Date(+time+32400000).toISOString().slice(0,10);
   const userKey=await fingerprint(email);
   const cap=await limitSubmissions(env,'kit-ip',ip,6);
   if(!cap.allowed)return reply(429,'limited');
@@ -56,18 +58,31 @@ export async function onRequest({request,env}){
   if(!dedupe.allowed)return reply(429,'repeat');
   if(dedupe.scope!=='shared')return reply(503,'unavailable');
   const key='kit:v1:'+day+':'+b.kit+':'+id;
-  const row={id,site:host,origin,kit:b.kit,variant:b.variant,purpose:'resource_only',email,created_at:time.toISOString(),consent:{delivery:true,marketing:b.optin,brand:host,version:'kit-2027-01-v1',at:time.toISOString()},qa:false};
+  const row={id,tag:'kr-'+id,site:host,origin,kit:b.kit,variant:b.variant,purpose:'resource_only',email,created_at:time.toISOString(),consent:{delivery:true,marketing:b.optin,brand:host,version:'kit-2027-01-v2',at:time.toISOString()},qa:false};
   const ttl={expirationTtl:lifetime};
-  try{await kv.put(key,JSON.stringify(row),ttl)}catch{return reply(503,'storage')}
+  try{
+    await kv.put('kit:lookup:'+id,JSON.stringify({kit:b.kit,day}),ttl);
+    await kv.put(key,JSON.stringify(row),ttl);
+  }catch{return reply(503,'storage')}
   // A separate key avoids overwriting the original and KV's per-key write ceiling.
-  const url=base+(b.variant==='standard'?'':b.variant);
+  const url=new URL(base).origin+'/kit-open/#'+ref+'.'+(b.variant==='standard'?'template':b.variant);
   const en=b.kit==='bbbb';
   const intro=en?'Open the editable worksheet and use Print to save a PDF. No confidential information is needed.':b.kit==='sia'?'금액이 들어 있지 않은 예산표입니다. 금액과 운영 일수를 입력한 뒤 인쇄 메뉴에서 PDF로 저장하세요.':'아래 링크에서 선택한 결과를 다시 열고 인쇄 메뉴에서 PDF로 저장할 수 있습니다.';
   const footer=en?'Sent by VARIS only for your request. If this was not you, please disregard this email.':'요청하신 자료를 배리즈에서 보내드립니다. 직접 신청하지 않으셨다면 이 메일을 무시해 주세요.';
   const action=en?'Open storyboard':'자료 열기';
-  const delivery=await sendBrevoTransactional(env,{to:email,subject:title,textContent:[title,intro,url,footer].join('\n\n'),htmlContent:'<h2>'+title+'</h2><p>'+intro+'</p><p><a href="'+url+'">'+action+'</a></p><p>'+footer+'</p>',tags:['kit-'+b.kit,'resource-only']});
+  const delivery=await sendBrevoTransactional(env,{to:email,subject:title,textContent:[title,intro,url,footer].join('\n\n'),htmlContent:'<h2>'+title+'</h2><p>'+intro+'</p><p><a href="'+url+'">'+action+'</a></p><p>'+footer+'</p>',tags:['kit-'+b.kit,'resource-only',row.tag]});
   const accepted=delivery.ok&&!!delivery.message_id;
-  const log={id,site:host,at:new Date().toISOString(),status:accepted?'provider_accepted':delivery.ok?'unknown':'failed',message_id:delivery.message_id||null};
-  try{await kv.put(key.replace('kit:v1:','kit:mail:'),JSON.stringify(log),ttl)}catch{console.warn('kit_delivery_audit_unavailable')}
+  const log={id,site:host,at:new Date().toISOString(),status:accepted?'provider_accepted':delivery.ok||delivery.reason==='network_error'?'unknown':'failed',message_id:delivery.message_id||null};
+  const audit=await putAudit(kv,row,log);
+  if(!audit)console.warn('kit_delivery_recovery_pending');
+  if(context.waitUntil && (accepted || log.status==='unknown'))context.waitUntil((async()=>{
+    try{
+      const budget=await limitSubmissions(env,'kit-event-poll','brevo-account',2);
+      if(!budget.allowed||budget.scope!=='shared')return;
+      await new Promise(r=>setTimeout(r,14000));
+      await refreshEvents(env,row,log,null);
+    }catch{console.warn('kit_event_check_deferred')}
+  })());
+  if(!audit)return reply(502,'delivery_unconfirmed');
   return accepted?reply(200,'provider_accepted'):reply(502,'delivery_unconfirmed');
 }

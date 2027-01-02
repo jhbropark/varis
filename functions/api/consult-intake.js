@@ -2,6 +2,19 @@
 // CRM credentials stay server-side. A CRM failure is never reported as success.
 import { limitRequests, limitSubmissions } from '../_shared/rate-limit.js';
 import { isQaSubmission } from '../_shared/qa.js';
+import { resolveKitRef, markKitConsult } from '../_shared/kit-ledger.js';
+
+// The ledger is optional. A slow or unavailable store must not block the consultation.
+async function optionalLedger(operation) {
+  let timer;
+  try {
+    return await Promise.race([
+      operation(),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1200); }),
+    ]);
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
 
 // 입력 오류로 다시 보내는 것까지 막지 않도록 전체 요청과 실제 접수를 따로 센다.
 // 접수 한도는 설명회처럼 한 공유기에서 여러 명이 신청하는 경우를 고려한 값이다.
@@ -144,11 +157,19 @@ export async function onRequest(context) {
   if (!limit.allowed) return json({ ok: false, reason: 'rate_limited', retry_after: limit.retryAfter }, 429, origin);
 
   const qa = isQaSubmission({ flag: body.qa, name, email, phone });
+  let source = null;
+  if (!qa && typeof body.kit_ref === 'string' && /^[0-9a-f]{32}$/.test(body.kit_ref)) {
+    const match = await optionalLedger(() => resolveKitRef(env, 'varis', body.kit_ref, email));
+    if (match && match.kit === 'varis' && /^[0-9a-f]{32}$/.test(match.id) && match.id !== body.kit_ref) source = match;
+  }
+  // Only the CRM receives the verified marker. URL parameters cannot mint one.
+  const campaignContent = /^kit:/i.test(attribution.current.content) ? '' : safe(attribution.current.content, 100);
   const crmAttribution = {
     utm_source: attribution.current.source || '',
     utm_medium: attribution.current.medium || '',
     utm_campaign: attribution.current.campaign || '',
-    utm_content: attribution.current.content || '',
+    utm_content: source && !campaignContent ? 'kit:' + source.id : campaignContent,
+    ...(source && campaignContent ? {utm_term:'kit:' + source.id} : {}),
     event_id: eventId || '',
     flow_id: flowId || '',
     tracker_version: trackerVersion,
@@ -185,6 +206,10 @@ export async function onRequest(context) {
   };
 
   const crm = await sendCrm(crmPayload, env);
+  // A duplicate acknowledges an earlier lead, not a new consultation for this kit.
+  if (source && crm.ok && !qa && !crm.data.qa && !crm.data.is_qa && !crm.data.duplicate && safe(crm.data.lead_id, 128)) {
+    await optionalLedger(() => markKitConsult(env, source, crm.data.lead_id));
+  }
   const formspreePayload = {
     _subject: '[VARIS 홈페이지] 새 상담 신청',
     lead_id: requestId,

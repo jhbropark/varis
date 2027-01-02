@@ -1,3 +1,4 @@
+import {resolveKitRef,markKitConsult} from '../_shared/kit-ledger.js';
 // Cross-site project inquiry gateway. Keeps CRM credentials server-side and returns
 // a lead_id only after the central CRM confirms acceptance.
 const attempts = new Map();
@@ -89,12 +90,15 @@ export async function onRequest(context) {
     utm_source: safe(body.utm_source, 100) || undefined,
     utm_medium: safe(body.utm_medium, 100) || undefined,
     utm_campaign: safe(body.utm_campaign, 100) || undefined,
-    utm_content: safe(body.utm_content, 100) || undefined,
+    utm_content: /(?:^|\|)kit:/i.test(safe(body.utm_content,100)) ? undefined : safe(body.utm_content, 100) || undefined,
     event_id: eventId,
     flow_id: flowId,
     tracker_version: safe(body.tracker_version, 80) || 'cross-site-tracker-v1',
     landing_page: landingPage,
   };
+  const kit = {'parkjunhyuk.xyz':'park','namecode.kr':'namecode','bbbb.beauty':'bbbb'}[siteId];
+  const source = body.qa || !body.kit_ref || new URL(origin).hostname.replace(/^www\./,'')!==siteId ? null : await resolveKitRef(env,kit,body.kit_ref,email);
+  if(source) attribution[attribution.utm_content ? 'utm_term' : 'utm_content']='kit:'+source.id;
   const crm = await sendCrm({
     request_id: requestId,
     source: 'varis-homepage',
@@ -116,6 +120,7 @@ export async function onRequest(context) {
   if (!crm.ok) return response({ ok: false, reason: crm.configured ? 'crm_unavailable' : 'crm_not_configured', event_id: eventId, flow_id: flowId }, 503, origin);
   const leadId = crm.data.lead_id || crm.data.id;
   if (!leadId) return response({ ok: false, reason: 'crm_missing_lead_id', event_id: eventId, flow_id: flowId }, 502, origin);
+  if(source && !crm.data.duplicate && !crm.data.is_qa && !crm.data.qa)await markKitConsult(env,source,leadId);
   return response({ ok: true, status: crm.data.duplicate ? 'duplicate' : 'accepted', lead_id: leadId, event_id: eventId, flow_id: flowId, tracker_version: attribution.tracker_version, crm_synced: true, duplicate: !!crm.data.duplicate }, 200, origin);
 }
 

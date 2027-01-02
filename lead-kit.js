@@ -15,12 +15,12 @@
     const elem=(tag,parent,text)=>{const a=document.createElement(tag);if(text)a.textContent=text;parent.append(a);return a};
     const el=elem('section',root);
     elem('h3',el,en?'Email me the editable storyboard':names[d.kit]+' 이메일로 받기');
-    elem('p',el,tr('요청한 자료를 다시 열 수 있는 링크를 한 번 보내드립니다. 이메일을 입력하지 않아도 화면의 결과를 이용할 수 있습니다.','Receive a one-time link to the reusable template. You can use the preview without entering an email.'));
+    elem('p',el,tr('요청한 자료를 다시 열 수 있는 링크를 한 번 보내드립니다. 이메일을 입력하지 않아도 화면의 결과를 이용할 수 있습니다.','Receive a personal link to the reusable template. You can use the preview without entering an email.'));
     const form=elem('form',el);form.method='post';form.action='https://varis.kr/api/lead-kit';
     const input=elem('input',form);input.type='email';input.required=true;input.maxLength=254;input.autocomplete='email';input.placeholder=tr('이메일 주소','Email address');input.setAttribute('aria-label',input.placeholder);
     const trap=elem('input',form);trap.hidden=true;trap.tabIndex=-1;trap.name='website';trap.autocomplete='off';
     function tick(text,required){const label=elem('label',form),cb=elem('input',label);cb.type='checkbox';cb.required=required;elem('span',label,text);return cb}
-    const consent=tick(tr('[필수] 배리즈(VARIS)가 이메일·선택 결과·동의 이력을 자료 전달 및 중복 방지에 최대 30일간 이용하는 데 동의합니다. 거부하면 이메일 발송만 제한됩니다.','[Required] I agree to VARIS using my email, selected result and consent record for delivery and duplicate prevention for up to 30 days. Declining only prevents email delivery.'),true);
+    const consent=tick(tr('[필수] 배리즈(VARIS)가 이메일·선택 결과·동의 이력을 자료 전달·반송 확인, 중복 방지 및 자료 경유 상담 출처 확인에 최대 30일간 이용하는 데 동의합니다. 거부하면 이메일 발송만 제한됩니다.','[Required] I agree to VARIS using my email, selected result and consent record for delivery and bounce checks, duplicate prevention and attributing related inquiries for up to 30 days. Declining only prevents email delivery.'),true);
     const opt=tick(tr('[선택] 이 브랜드의 새 자료와 서비스 소식을 이메일로 받겠습니다. 이메일 이용 기간은 철회 시까지, 최대 30일입니다.','[Optional] I agree to receive news and offers from this brand by email for up to 30 days or until I withdraw.'),false);
     const p=elem('p',form);const privacy=elem('a',p,tr('개인정보 처리방침','Privacy policy'));privacy.href='https://varis.kr/privacy#resource-kits';privacy.target='_blank';privacy.rel='noopener noreferrer';p.append(tr(' · 철회 및 삭제 문의: ',' · Withdraw or request deletion: '));const contact=elem('a',p,'varis@varis.kr');contact.href='mailto:varis@varis.kr';
     const send=elem('button',form,tr('자료 링크 받기','Send the link'));send.type='submit';const status=elem('output',el);status.setAttribute('role','status');
